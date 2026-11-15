@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Local PDF's</title>
+    <link rel="stylesheet" href="library.css" />
+    <script type="module" src="library.js"></script>
+  </head>
+  <body>
+    <div id="app" class="app">
+      <nav class="folders" aria-label="Folders">
+        <ul id="folder-list" class="folder-list"></ul>
+      </nav>
+
+      <main class="main">
+        <div class="toolbar">
+          <input id="query" type="search" placeholder="Search" aria-label="Search PDFs" autocomplete="off" />
+          <select id="tag" aria-label="Tag"></select>
+          <select id="sort" aria-label="Sort">
+            <option value="name">Name</option>
+            <option value="added">Newest</option>
+          </select>
+          <label class="check"><input id="starred" type="checkbox" /> Favourites</label>
+          <span id="count" class="muted"></span>
+          <button type="button" id="restore-all" hidden>Restore all</button>
+        </div>
+        <div id="trash-confirm" class="confirm bar" role="group" aria-labelledby="trash-question" hidden>
+          <p id="trash-question"></p>
+          <button type="button" id="trash-cancel">Cancel</button>
+          <button type="button" id="trash-apply" class="danger">Move to the trash</button>
+        </div>
+        <p id="error" class="error" role="alert" hidden></p>
+        <p id="empty" class="muted empty" hidden></p>
+        <ul id="grid" class="grid" aria-label="PDFs"></ul>
+      </main>
+
+      <aside id="details" class="details" aria-label="Details" hidden></aside>
+    </div>
+
+    <section id="reader" class="reader" aria-label="Reader" hidden>
+      <header class="reader-top">
+        <button type="button" id="reader-back" class="icon" aria-label="Back">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M5 12l6 6M5 12l6 -6" /></svg>
+        </button>
+        <h1 id="reader-title"></h1>
+        <span id="reader-page" class="muted" aria-live="polite"></span>
+        <button type="button" id="zoom-out" class="icon" aria-label="Zoom out">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+        </button>
+        <button type="button" id="zoom-in" class="icon" aria-label="Zoom in">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        </button>
+      </header>
+      <p id="reader-error" class="error" role="alert" hidden></p>
+      <div id="pages" class="pages" tabindex="0"></div>
+    </section>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "id": "local-pdfs",
+  "name": "Local PDF's",
+  "version": "1.0.0",
+  "license": "MPL-2.0",
+  "permissions": ["folders:read"],
+  "settings": { "section": "library", "entry": "ui/settings.html" },
+  "library": { "label": "Local PDF's", "entry": "ui/library.html" }
+}
