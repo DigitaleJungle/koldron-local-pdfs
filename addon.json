@@ -4,7 +4,12 @@
   "name": "Local PDF's",
   "version": "1.0.0",
   "license": "MPL-2.0",
-  "permissions": ["folders:read"],
-  "settings": { "section": "library", "entry": "ui/settings.html" },
-  "library": { "label": "Local PDF's", "entry": "ui/library.html" }
+  "permissions": ["folders:read", "folders:write", "secrets", "search", "net:api.drivethrurpg.com", "net:watermark.drivethrurpg.com"],
+  "settings": [
+    { "section": "library", "entry": "ui/settings.html" },
+    { "section": "integrations", "entry": "ui/integrations.html" }
+  ],
+  "start": "ui/start.html",
+  "preview": "ui/preview.html",
+  "library": { "label": "Local PDF's", "entry": "ui/library.html", "sidebar": true }
 }

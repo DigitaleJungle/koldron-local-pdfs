@@ -1,90 +1,288 @@
-// Settings → Library: the folders behind the Local PDF's tab (add, remove, scan) and backups. The tab loads again
-// when Settings closes, so it shows the changes.
-import { call, useTheme } from "./koldron.js";
-import { addFolder, applyBackup, el, exportBackup, icon, load, plural, readBackup, removeFolder, scan, store } from "./store.js";
+// Settings → Library: the folders behind the Local PDF's tab (add, remove, scan), the trash, backups and the reader's
+// page cache, as Masters Companion's Settings → Local PDF's (and the Local PDF's pages part of its Cache section).
+// The tab loads again when Settings closes, so it shows the changes. Adding or removing a folder and the size limit
+// wait for the Settings dialog's Save; a folder added is scanned by the tab after that. Scan, the trash, backups and
+// Clear pages are actions, done at once.
+import { call, onSettings, setUnsaved, useTheme } from "./koldron.js";
+import { ICONS, addFolder, el, withControlsOff, exportBackup, flush, icon, importBackup, load, plural, planBackup, readBackup, readFolders, removeFolder, save, scan, setTrashed, store, unit } from "./store.js";
+import { baseName } from "./data.js";
+import { clearCache, setCacheLimit, trim } from "./pdf.js";
+import { DEFAULT_LIMIT_MB, LIMITS_MB } from "./pagecache.js";
+import { reportParts, syncRunner, syncText } from "./drivethrurpg-ui.js";
 
 const $ = (id) => document.getElementById(id);
-const X_PATH = "M18 6l-12 12M6 6l12 12";
+const count = new Intl.NumberFormat();
 let removing = null; // the folder whose ✕ asks to confirm
 let pendingImport = null;
+// Not saved yet: folders added (the app already lets the addon read them; Cancel takes that back), folders to
+// remove, and the page cache's size limit.
+let added = [];
+const removed = new Set();
+let limitDraft = null;
+/** Show Continue reading on the start screen: null while unchanged. */
+let startDraft = null;
+const hasChanges = () => added.length > 0 || removed.size > 0 || limitDraft !== null || startDraft !== null;
 
-function showError(e) {
-  $("error").textContent = e ? String(e.message ?? e) : "";
-  $("error").hidden = !e;
+function changed() {
+  setUnsaved(hasChanges());
+  render();
 }
-store.onError = showError;
+
+onSettings(async (action) => {
+  if (action === "discard") {
+    for (const f of added) await call("folders.remove", f.id).catch(() => {}); // only a folder it may still read
+  } else {
+    await load(); // the latest saved details: another panel may have saved since this one opened
+    for (const id of removed) await removeFolder(id);
+    if (added.length) store.data.scanPending = true; // the tab scans the new folders when it next loads
+    if (startDraft !== null) store.data.startScreen = startDraft;
+    if (limitDraft !== null) {
+      store.data.pageCacheMb = limitDraft;
+      setCacheLimit(limitDraft);
+    }
+    save();
+    await flush();
+    if (limitDraft !== null) await cacheAction(trim); // lowering it removes the pages used longest ago; Off, all
+  }
+  added = [];
+  removed.clear();
+  limitDraft = null;
+  startDraft = null;
+  changed();
+});
+
+function showError(id, e) {
+  $(id).textContent = e ? String(e.message ?? e) : "";
+  $(id).hidden = !e;
+}
+store.onError = (e) => showError("error", e);
+store.onProgress = () => renderFolders();
 
 /** Runs an action with the buttons off, showing its error. */
-async function busy(action) {
-  const buttons = [...document.querySelectorAll("button")];
-  buttons.forEach((b) => (b.disabled = true));
-  showError(null);
-  try {
-    await action();
-  } catch (e) {
-    showError(e);
-  } finally {
-    buttons.forEach((b) => (b.disabled = false));
-    render();
-  }
-}
+const busy = (action, errorId = "error") => withControlsOff(action, (e) => showError(errorId, e), "button, select").finally(render);
 
 function render() {
+  $("start-reading").checked = startDraft ?? store.data.startScreen !== false;
+  renderFolders();
+  renderDrpg();
+  renderTrash();
+  renderImport();
+}
+
+// --- DriveThruRPG: Check, Quick sync and Full sync (actions; the settings are in Settings → Integrations) ----------
+
+const drpgOn = () => {
+  const d = store.data.drivethrurpg;
+  return !!d?.on && store.folders.some((f) => f.id === d.folder);
+};
+const drpgRun = syncRunner(() => renderDrpg());
+
+function renderDrpg() {
+  $("drpg-section").hidden = !drpgOn();
+  for (const b of document.querySelectorAll("#drpg-section [data-mode]")) b.disabled = !!drpgRun.progress || !!store.scanning;
+  $("drpg-status").textContent = drpgRun.progress ? syncText(drpgRun.progress) : "";
+  $("drpg-cancel").hidden = !drpgRun.progress;
+  $("drpg-cancel").disabled = drpgRun.cancelled;
+}
+
+/** Runs a check or sync and shows its report here; a sync that brought files scans. It stops if Settings closes. */
+async function runSync(mode) {
+  if (drpgRun.progress || !drpgOn()) return;
+  showError("drpg-error", null);
+  $("drpg-report").hidden = true;
+  const report = await drpgRun.start(store.data.drivethrurpg.folder, mode, (e) => showError("drpg-error", e));
+  if (!report) return;
+  $("drpg-report").replaceChildren(...reportParts(report));
+  $("drpg-report").hidden = false;
+  if (!report.check && report.new.length + report.updated.length) await scan().catch((e) => showError("drpg-error", e));
+  render();
+}
+
+for (const b of document.querySelectorAll("#drpg-section [data-mode]")) b.onclick = () => runSync(b.dataset.mode);
+$("drpg-cancel").onclick = () => drpgRun.cancel();
+
+/** DriveThruRPG may have been switched on or off in Integrations (and saved) while this panel stayed open. */
+async function refreshDrpg() {
+  const saved = await call("storage.get").catch(() => null);
+  if (saved && typeof saved === "object") store.data.drivethrurpg = saved.drivethrurpg;
+  renderDrpg();
+}
+
+function renderFolders() {
   const live = store.books.filter((b) => !b.trashed);
+  const shown = [...store.folders.filter((f) => !removed.has(f.id)), ...added];
   $("folders").replaceChildren(
-    ...store.folders.map((f) => {
+    ...shown.map((f) => {
+      const isNew = added.includes(f);
       if (removing === f.id) {
-        const keep = el("button", { type: "button", textContent: "Keep" });
+        const keep = el("button", { type: "button", className: "btn small", textContent: "Keep" });
         keep.onclick = () => ((removing = null), render());
-        const remove = el("button", { type: "button", className: "danger", textContent: "Remove" });
-        remove.onclick = () => busy(async () => ((removing = null), await removeFolder(f.id)));
+        const remove = el("button", { type: "button", className: "btn small danger", textContent: "Remove" });
+        remove.onclick = () =>
+          busy(async () => {
+            removing = null;
+            if (isNew) {
+              added = added.filter((x) => x !== f);
+              await call("folders.remove", f.id); // never saved: it simply wasn't added
+            } else removed.add(f.id);
+            changed();
+          });
         queueMicrotask(() => keep.focus());
         return el("li", { className: "confirm" }, el("p", { textContent: `Remove ${f.name}? Its files stay.` }), el("div", { className: "row" }, keep, remove));
       }
       const unreadable = store.scans.get(f.id) instanceof Error;
-      const count = unreadable ? el("span", { className: "problem", textContent: "Can't read" }) : el("span", { className: "muted", textContent: live.filter((b) => b.folder === f.id).length });
-      const x = el("button", { type: "button", className: "icon" }, icon(X_PATH));
-      x.setAttribute("aria-label", `Remove ${f.name}`);
+      const n = isNew
+        ? el("span", { className: "muted", textContent: "Scanned after Save" })
+        : unreadable
+          ? el("span", { className: "problem", textContent: "Can't read" })
+          : el("span", { className: "muted", textContent: count.format(live.filter((b) => b.folder === f.id).length) });
+      const x = el("button", { type: "button", className: "btn icon-only" }, icon(ICONS.x));
+      x.setAttribute("aria-label", `Remove ${f.name} from the library`);
+      x.disabled = !!store.scanning;
       x.onclick = () => ((removing = f.id), render());
-      return el("li", { className: "settings-folder" }, el("span", { className: "grow", textContent: f.name }), count, x);
+      return el("li", { className: "settings-folder" }, icon(ICONS.folder), el("span", { className: "grow", textContent: f.name }), n, x);
     }),
   );
-  $("folders").hidden = store.folders.length === 0;
-  $("scan").hidden = store.folders.length === 0;
-  $("import-apply").disabled = !pendingImport?.matches.length;
-  $("found").textContent = store.folders.length ? `${plural(live.length, "PDF")} found` : "";
+  const any = shown.length > 0;
+  $("folders").hidden = !any;
+  $("no-folders").hidden = any;
+  $("scan").hidden = !any;
+  $("add-folder").disabled = !!store.scanning;
+  $("scan").disabled = !!store.scanning || !!drpgRun.progress || hasChanges(); // scanning waits for Save
+  const s = store.scanning;
+  $("found").textContent = s ? (s.total === null ? "Scanning…" : `Making covers ${count.format(s.done)} of ${count.format(s.total)}…`) : any ? `${plural(store.books.length, "PDF")} found` : "";
 }
 
-$("add-folder").onclick = () => busy(addFolder);
-$("scan").onclick = () => busy(scan);
-$("export").onclick = () =>
-  busy(async () => {
-    if (await exportBackup()) call("ui.notify", `Backup of ${plural(store.books.length, "PDF")} saved.`).catch(() => {});
-  });
-$("import").onclick = async () => {
-  await busy(async () => {
-    pendingImport = await readBackup();
-    if (!pendingImport) return;
-    const { matches, unmatched } = pendingImport;
-    $("import-question").textContent =
-      `Replace the details of ${plural(matches.length, "PDF")} with the backup's? Export first to keep the current ones.` +
-      (unmatched ? ` ${plural(unmatched, "entry", "entries")} match no PDF here.` : "");
-    $("import-confirm").hidden = false;
-  });
-  if (pendingImport) $("import-cancel").focus(); // once busy has turned the buttons back on
-};
-$("import-cancel").onclick = () => ((pendingImport = null), ($("import-confirm").hidden = true));
-$("import-apply").onclick = () => {
-  if (!pendingImport) return;
-  applyBackup(pendingImport.matches);
-  if (!store.loadFailed) call("ui.notify", `Details of ${plural(pendingImport.matches.length, "PDF")} imported.`).catch(() => {});
-  pendingImport = null;
-  $("import-confirm").hidden = true;
+function renderTrash() {
+  const trashed = store.books.filter((b) => b.trashed);
+  $("trash-title").textContent = `Trash (${count.format(trashed.length)})`;
+  $("trash-empty").hidden = trashed.length > 0;
+  $("trash").hidden = $("restore-all").hidden = trashed.length === 0;
+  $("trash").replaceChildren(
+    ...trashed.map((b) => {
+      const restore = el("button", { type: "button", className: "btn small", textContent: "Restore" });
+      restore.setAttribute("aria-label", `Restore ${b.name}`);
+      restore.onclick = () => {
+        setTrashed([b.key], false);
+        render();
+      };
+      return el("li", { className: "settings-folder" }, el("span", { className: "grow", textContent: b.name }), restore);
+    }),
+  );
+}
+$("restore-all").onclick = () => {
+  setTrashed(
+    store.books.filter((b) => b.trashed).map((b) => b.key),
+    false,
+  );
   render();
 };
 
+// --- Backup -------------------------------------------------------------------------------------------------------
+
+function renderImport() {
+  $("import-confirm").hidden = !pendingImport;
+  $("backup-actions").hidden = !!pendingImport;
+  if (!pendingImport) return;
+  const plan = planBackup(pendingImport);
+  $("import-match").textContent = `${count.format(plan.matched)} of ${plural(pendingImport.books.length, "PDF")} in the backup found in the added folders${plan.unmatched ? `; ${count.format(plan.unmatched)} not found` : ""}.`;
+  $("import-apply").disabled = plan.matched === 0;
+  $("import-missing").hidden = plan.missing.length === 0;
+  // A backup folder not added yet: the user picks it, and its PDFs are matched by its name and their paths.
+  $("missing-list").replaceChildren(
+    ...plan.missing.map((folder) => {
+      const add = el("button", { type: "button", className: "btn small", textContent: "Add folder…" });
+      add.setAttribute("aria-label", `Add folder ${baseName(folder)}…`);
+      add.onclick = () => busy(addFolder, "backup-error");
+      return el("li", { className: "settings-folder" }, icon(ICONS.folder), el("span", { className: "grow", textContent: folder }), add);
+    }),
+  );
+}
+
+$("add-folder").onclick = () =>
+  busy(async () => {
+    const f = await call("folders.add");
+    if (!f) return;
+    removed.delete(f.id); // picked again after removing it
+    if (!store.folders.some((x) => x.id === f.id) && !added.some((x) => x.id === f.id)) added.push(f);
+    changed();
+  });
+$("scan").onclick = () => busy(scan);
+$("export").onclick = () =>
+  busy(async () => {
+    $("backup-status").textContent = "";
+    if (await exportBackup()) $("backup-status").textContent = `Exported ${plural(store.books.length, "PDF")} and ${plural(store.folders.length, "folder")}.`;
+  }, "backup-error");
+$("import").onclick = async () => {
+  await busy(async () => {
+    $("backup-status").textContent = "";
+    pendingImport = await readBackup();
+    // Which of the backup's PDFs are on disk: the folders are read now, and every PDF found joins the catalog.
+    if (pendingImport) await readFolders();
+  }, "backup-error");
+  if (pendingImport) $("import-cancel").focus();
+};
+$("import-cancel").onclick = () => {
+  pendingImport = null;
+  render();
+  $("import").focus();
+};
+$("import-apply").onclick = () =>
+  busy(async () => {
+    if (!pendingImport) return;
+    if (store.loadFailed) throw new Error("The saved details couldn't be read, so nothing is replaced.");
+    const plan = await importBackup(pendingImport);
+    pendingImport = null;
+    $("backup-status").textContent = `Imported the details of ${plural(plan.matched, "PDF")}.`;
+  }, "backup-error");
+
+// --- Page cache ---------------------------------------------------------------------------------------------------
+
+const sizeMb = (mb) => (mb >= 1024 ? unit(mb / 1024, "gigabyte") : unit(mb, "megabyte"));
+
+function showCache(info) {
+  $("cache-usage").textContent = `${count.format(info.files)} files, ${sizeMb(info.bytes / 1024 / 1024)}`;
+  $("cache-clear").disabled = info.files === 0;
+  const limit = limitDraft ?? store.data.pageCacheMb ?? DEFAULT_LIMIT_MB;
+  const choices = LIMITS_MB.includes(limit) ? LIMITS_MB : [limit, ...LIMITS_MB];
+  $("cache-limit").replaceChildren(...choices.map((mb) => el("option", { value: String(mb), textContent: mb === 0 ? "Off" : sizeMb(mb), selected: mb === limit })));
+}
+
+async function cacheAction(action, done = "") {
+  $("cache-status").textContent = "";
+  showError("cache-error", null);
+  try {
+    showCache(await action());
+    $("cache-status").textContent = done;
+  } catch (e) {
+    showError("cache-error", `Couldn't do that. ${e.message ?? e}`);
+  }
+}
+
+$("start-reading").onchange = (e) => {
+  const on = e.target.checked;
+  startDraft = on === (store.data.startScreen !== false) ? null : on;
+  changed();
+};
+$("cache-limit").onchange = (e) => {
+  const mb = Number(e.target.value);
+  limitDraft = mb === (store.data.pageCacheMb ?? DEFAULT_LIMIT_MB) ? null : mb;
+  changed();
+};
+$("cache-clear").onclick = () => cacheAction(clearCache, "Cleared.");
+
 // The panel's frame is as tall as its content.
-new ResizeObserver(() => call("ui.setHeight", Math.ceil($("panel").getBoundingClientRect().height) + 4).catch(() => {})).observe($("panel"));
+// It's 0 while its section is hidden: shown again, the DriveThruRPG part is read again too.
+let lastHeight = 0;
+new ResizeObserver(() => {
+  const height = Math.ceil($("panel").getBoundingClientRect().height);
+  if (height > 0 && lastHeight === 0 && !store.loadFailed) refreshDrpg();
+  lastHeight = height;
+  if (height > 0) call("ui.setHeight", height + 4).catch(() => {});
+}).observe($("panel"));
 
 useTheme();
-busy(load);
+busy(async () => {
+  await load();
+  await cacheAction(trim);
+});

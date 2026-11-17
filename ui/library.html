@@ -3,56 +3,157 @@
   <head>
     <meta charset="utf-8" />
     <title>Local PDF's</title>
+    <script src="theme.js"></script>
     <link rel="stylesheet" href="library.css" />
     <script type="module" src="library.js"></script>
   </head>
   <body>
-    <div id="app" class="app">
-      <nav class="folders" aria-label="Folders">
-        <ul id="folder-list" class="folder-list"></ul>
-      </nav>
+    <div class="local-pdfs">
+      <div id="browse" class="browse">
+        <nav id="sidebar" class="sidebar" aria-labelledby="sidebar-title" hidden>
+          <h2 id="sidebar-title" class="column-title">Filters</h2>
+          <div class="sections">
+            <div class="section" data-section="folders">
+              <h3><button type="button" class="section-title" aria-controls="section-folders">Folders</button></h3>
+              <div id="section-folders" class="section-body"><ul id="folder-list" class="folder-list"></ul></div>
+            </div>
+            <div class="section" data-section="tags">
+              <h3><button type="button" class="section-title" aria-controls="section-tags">Filter by tags</button></h3>
+              <div id="section-tags" class="section-body">
+                <input id="tag-search" class="tag-search" type="search" placeholder="Search tags…" aria-label="Search tags…" autocomplete="off" />
+                <div id="chips" class="chips"></div>
+                <p id="tag-hint" class="sr-only">No PDFs match with this tag added</p>
+              </div>
+            </div>
+            <div class="section" data-section="description">
+              <h3><button type="button" class="section-title" aria-controls="section-description">Filter by description</button></h3>
+              <div id="section-description" class="section-body">
+                <div class="yes-no" role="group" aria-label="Short description" data-filter="short">
+                  <span>Short description</span>
+                  <button type="button" class="chip" data-value="yes">Yes</button>
+                  <button type="button" class="chip" data-value="no">No</button>
+                </div>
+                <div class="yes-no" role="group" aria-label="Description" data-filter="long">
+                  <span>Description</span>
+                  <button type="button" class="chip" data-value="yes">Yes</button>
+                  <button type="button" class="chip" data-value="no">No</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </nav>
 
-      <main class="main">
-        <div class="toolbar">
-          <input id="query" type="search" placeholder="Search" aria-label="Search PDFs" autocomplete="off" />
-          <select id="tag" aria-label="Tag"></select>
-          <select id="sort" aria-label="Sort">
-            <option value="name">Name</option>
-            <option value="added">Newest</option>
-          </select>
-          <label class="check"><input id="starred" type="checkbox" /> Favourites</label>
-          <span id="count" class="muted"></span>
-          <button type="button" id="restore-all" hidden>Restore all</button>
-        </div>
-        <div id="trash-confirm" class="confirm bar" role="group" aria-labelledby="trash-question" hidden>
-          <p id="trash-question"></p>
-          <button type="button" id="trash-cancel">Cancel</button>
-          <button type="button" id="trash-apply" class="danger">Move to the trash</button>
-        </div>
-        <p id="error" class="error" role="alert" hidden></p>
-        <p id="empty" class="muted empty" hidden></p>
-        <ul id="grid" class="grid" aria-label="PDFs"></ul>
-      </main>
+        <section class="main" aria-label="PDFs">
+          <p id="error" class="error" role="alert" hidden></p>
+          <p id="loading" class="muted" role="status">Loading…</p>
+          <div id="toolbar" class="toolbar" hidden>
+            <span class="filter-box">
+              <input id="filter" class="filter" type="search" placeholder="Filter by name, tag or description" aria-label="Filter by name, tag or description" autocomplete="off" aria-describedby="count" />
+              <span id="count" class="count-in-filter"></span>
+            </span>
+            <div class="sort-control">
+              <select id="sort" aria-label="Sort">
+                <option value="name">Name</option>
+                <option value="added">Date added</option>
+                <option value="favourites">Favourites</option>
+              </select>
+              <button type="button" id="direction" class="direction"><span aria-hidden="true"></span></button>
+            </div>
+            <div id="selection" class="selection" hidden></div>
+            <span class="spacer"></span>
+            <span class="row-break" aria-hidden="true"></span>
+            <span id="scan-status" class="muted" role="status"></span>
+            <button type="button" id="drpg-cancel" class="btn" hidden>Cancel</button>
+            <div class="continue">
+              <button type="button" id="continue" class="btn cont-main">Continue</button>
+              <button type="button" id="continue-more" class="btn more" popovertarget="continue-list" aria-label="Last read and bookmarked"></button>
+            </div>
+            <button type="button" id="view-toggle" class="btn icon-only"></button>
+            <button type="button" id="scan" class="btn">Scan folders</button>
+          </div>
+          <ul id="continue-list" class="continue-list" popover="auto" aria-label="Last read and bookmarked"></ul>
+          <!-- The PDFs scroll in their own box; the toolbar above stays put. -->
+          <div id="list" class="list">
+            <p id="empty" class="muted" hidden></p>
+            <ul id="grid" class="grid"></ul>
+          </div>
+        </section>
+      </div>
 
-      <aside id="details" class="details" aria-label="Details" hidden></aside>
+      <section id="reader" class="reader" aria-labelledby="reader-title" hidden>
+        <header class="bar">
+          <h2 id="reader-title" class="reader-title"></h2>
+          <span id="reader-page" class="muted"></span>
+          <span class="spacer"></span>
+          <button type="button" id="reader-star" class="btn toggle" aria-label="Favourite"></button>
+          <button type="button" id="reader-bookmark" class="btn toggle"></button>
+          <button type="button" id="reader-details" class="btn">Details</button>
+          <button type="button" id="reader-prev" class="btn" aria-label="Previous PDF">‹</button>
+          <button type="button" id="reader-next" class="btn" aria-label="Next PDF">›</button>
+          <button type="button" id="zoom-out" class="btn" aria-label="Zoom out">−</button>
+          <span id="zoom" class="zoom" aria-live="polite"></span>
+          <button type="button" id="zoom-in" class="btn" aria-label="Zoom in">+</button>
+        </header>
+        <div id="pane" class="pane"></div>
+      </section>
+
+      <aside id="panel" class="panel" aria-labelledby="panel-title" hidden>
+        <button type="button" id="resizer" class="resizer" aria-label="Resize the details (arrow keys left or right; double-click to reset)"></button>
+        <header class="head">
+          <h2 id="panel-title" class="label">Details</h2>
+          <button type="button" id="panel-prev" class="btn icon-only" aria-label="Previous PDF">‹</button>
+          <button type="button" id="panel-next" class="btn icon-only" aria-label="Next PDF">›</button>
+          <button type="button" id="panel-close" class="btn icon-only" aria-label="Close details"></button>
+        </header>
+        <div id="panel-stack" class="stack"></div>
+      </aside>
     </div>
 
-    <section id="reader" class="reader" aria-label="Reader" hidden>
-      <header class="reader-top">
-        <button type="button" id="reader-back" class="icon" aria-label="Back">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M5 12l6 6M5 12l6 -6" /></svg>
-        </button>
-        <h1 id="reader-title"></h1>
-        <span id="reader-page" class="muted" aria-live="polite"></span>
-        <button type="button" id="zoom-out" class="icon" aria-label="Zoom out">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
-        </button>
-        <button type="button" id="zoom-in" class="icon" aria-label="Zoom in">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        </button>
-      </header>
-      <p id="reader-error" class="error" role="alert" hidden></p>
-      <div id="pages" class="pages" tabindex="0"></div>
-    </section>
+    <dialog id="edit-dialog" class="pdf-dialog" aria-labelledby="edit-title">
+      <form id="edit-form" method="dialog">
+        <h2 id="edit-title">Edit details</h2>
+        <p id="edit-file" class="muted file"></p>
+        <label class="field"><span>Name</span><input id="edit-name" type="text" required autocomplete="off" /></label>
+        <div class="field">
+          <label for="edit-tags">Tags</label>
+          <div id="edit-tags-slot"></div>
+          <span class="muted">Tab to add a tag. Enter to save. Backspace on an empty field removes the last tag.</span>
+        </div>
+        <label class="field"><span>Short description</span><input id="edit-short" type="text" autocomplete="off" /></label>
+        <label class="field">
+          <span>Description</span>
+          <textarea id="edit-description" rows="8"></textarea>
+          <span id="edit-description-hint" class="muted"></span>
+        </label>
+        <label class="field"><span>Added</span><input id="edit-added" class="date" type="date" /></label>
+        <p id="edit-error" class="error" role="alert" hidden></p>
+        <div class="actions">
+          <button type="button" id="edit-cancel" class="btn">Cancel</button>
+          <button type="submit" id="edit-save" class="btn primary">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="tags-dialog" class="pdf-dialog" aria-labelledby="tags-title">
+      <form id="tags-form" method="dialog">
+        <h2 id="tags-title"></h2>
+        <div class="field">
+          <label for="bulk-add">Add tags</label>
+          <div id="bulk-add-slot"></div>
+          <span class="muted">Tab to add a tag. Enter to save. Backspace on an empty field removes the last tag.</span>
+        </div>
+        <fieldset>
+          <legend>Remove tags</legend>
+          <p id="bulk-none" class="muted">The selected PDFs have no tags yet.</p>
+          <p id="bulk-help" class="muted">Ticked tags are removed from every selected PDF that has them.</p>
+          <ul id="bulk-remove" class="bulk-remove"></ul>
+        </fieldset>
+        <div class="actions">
+          <button type="button" id="tags-cancel" class="btn">Cancel</button>
+          <button type="submit" id="tags-save" class="btn primary">Save</button>
+        </div>
+      </form>
+    </dialog>
+
   </body>
 </html>

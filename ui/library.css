@@ -1,37 +1,91 @@
-/* The addon's own look, close to the app's (it can't read the app's tokens); colours as ddb-sync's. */
+/* The addon's own look: Koldron's tokens (src/lib/styles/tokens.css there), copied, as the addon can't load them.
+   Light is Koldron "Bone", dark "Cauldron"; the theme comes from ui.theme. */
 :root {
-  --text: #1f2023;
-  --muted: #5d5f66;
-  --surface: #ffffff;
-  --field: #ffffff;
-  --sunken: #f0f0f2;
-  --border: #c9cacf;
-  --accent: #8a4b16;
-  --accent-text: #ffffff;
-  --accent-soft: #f6e9dc;
-  --danger: #b3261e;
-  --danger-fill: #c4342b;
-  --star: #b7791f;
-  --focus: #2f5fd0;
-  --page: #ffffff;
   color-scheme: light;
+  --surface: #ece6d8;
+  --surface-raised: #f6f2e9;
+  --ink: #18191b;
+  --ink-muted: #55565a;
+  --line: #cdc5b3;
+  --potion: #2f611a;
+  --ember: #a84a1a;
+  --danger: #7a1020;
+  --on-fill: var(--surface-raised);
+
+  --color-bg: var(--surface);
+  --color-surface: var(--surface-raised);
+  --color-surface-sunken: color-mix(in srgb, var(--ink) 6%, var(--surface));
+  --color-border: var(--line);
+  --color-border-strong: var(--ink-muted);
+  --color-text: var(--ink);
+  --color-text-muted: var(--ink-muted);
+  --color-accent: var(--potion);
+  --color-accent-hover: color-mix(in srgb, var(--potion) 82%, var(--ink));
+  --color-accent-text: var(--on-fill);
+  --color-accent-soft: color-mix(in srgb, var(--potion) 16%, var(--surface-raised));
+  --color-link: var(--potion);
+  --color-focus: var(--potion);
+  --color-danger: var(--danger);
+  --color-danger-fill: var(--danger);
+  --color-star: var(--ember);
+  --color-backdrop: color-mix(in srgb, #18191b 55%, transparent);
+  --shadow-pop: 0 4px 16px rgb(0 0 0 / 0.18);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --font-sans: "Atkinson Hyperlegible", system-ui, "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --weight-semibold: 700;
+  --leading-tight: 1.2;
+  --leading-normal: 1.5;
+  --tracking-label: 0.08em;
+  --radius-sm: 2px;
+  --radius-md: 6px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+  --border-width: 1px;
+  --focus-ring: 2px;
+  --control-height-sm: 28px;
+  --control-height: 36px;
+  --control-height-lg: 48px;
+  --icon-size: 20px;
+  --select-width: 280px;
+  --settings-list-height: 320px;
+  --library-books-width: 260px;
+  --library-stacked-height: 240px;
+  --reading-width: 860px;
+  --dialog-width: 560px;
+  --duration-drawer: 200ms;
+  /* The app's Settings gear sits fixed in the page's bottom-left corner. */
+  --corner-clearance: 64px;
+
+  --pdf-cover-width: 160px;
+  --pdf-card-width: 340px;
+  --pdf-card-cover-width: 100px;
+  --pdf-panel-width: 340px;
+  --pdf-panel-cover-height: 280px;
 }
 
 :root[data-theme="dark"] {
-  --text: #e8e8ea;
-  --muted: #a7a9b0;
-  --surface: #17181b;
-  --field: #1e1f22;
-  --sunken: #2a2b2f;
-  --border: #45474d;
-  --accent: #d9904a;
-  --accent-text: #1a1206;
-  --accent-soft: #3a2a1a;
-  --danger: #f2b8b5;
-  --danger-fill: #d0473d;
-  --star: #e8b04a;
-  --focus: #8fb0ff;
   color-scheme: dark;
+  --surface: #18191b;
+  --surface-raised: #222326;
+  --ink: #ece6d8;
+  --ink-muted: #a9a59b;
+  --line: #3a3c41;
+  --potion: #8fd16a;
+  --ember: #e2733a;
+  --danger: #f4a3a8;
+  --on-fill: var(--surface);
+  --shadow-pop: 0 4px 16px rgb(0 0 0 / 0.5);
 }
 
 * {
@@ -45,13 +99,25 @@ body {
 }
 
 body {
-  background: transparent;
-  color: var(--text);
-  font: 14px/1.4 system-ui, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: 400 var(--text-sm) / 1.43 var(--font-sans);
 }
 
 [hidden] {
   display: none !important;
+}
+
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 button,
@@ -62,398 +128,1488 @@ textarea {
   color: inherit;
 }
 
-button {
-  padding: 4px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--field);
-  cursor: pointer;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-button.primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-text);
+:focus-visible {
+  outline: var(--focus-ring) solid var(--color-focus);
+  outline-offset: 2px;
 }
 
-button.danger {
-  border-color: var(--danger-fill);
-  background: var(--danger-fill);
-  color: #ffffff;
-}
-
-button.icon {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
-}
-
-svg {
-  width: 18px;
-  height: 18px;
+svg.i {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-input,
+svg.i.filled {
+  fill: currentColor;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--color-surface-sunken);
+}
+
+.btn:disabled,
+select:disabled {
+  color: var(--color-text-muted);
+  border-style: dashed;
+  cursor: default;
+}
+
+.btn.primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.btn.primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
+.btn.danger {
+  border-color: var(--color-danger-fill);
+  background: var(--color-danger-fill);
+  color: var(--color-accent-text);
+}
+
+.btn.small {
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-2);
+}
+
+.btn.icon-only {
+  width: var(--control-height);
+  padding: 0;
+}
+
+.btn[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+input[type="search"],
+input[type="text"],
+input[type="password"],
+input[type="date"],
 select,
 textarea {
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--field);
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+select {
+  padding-right: var(--space-2);
 }
 
 textarea {
+  padding: var(--space-2) var(--space-3);
   resize: vertical;
+  line-height: var(--leading-normal);
 }
 
-:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+::placeholder {
+  color: var(--color-text-muted);
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 
-.error {
-  margin: 0;
-  color: var(--danger);
+.error,
+.problem {
+  color: var(--color-danger);
+  font-size: var(--text-sm);
 }
 
-.app {
-  display: grid;
-  grid-template-columns: 220px 1fr auto;
+/* --- The tab: the covers (or the reader), with the details panel at the right ---------------------------------- */
+
+.local-pdfs {
+  display: flex;
   height: 100%;
+  min-height: 0;
 }
 
-/* Folders: the app's Settings gear sits in the bottom-left corner, so the column leaves room below. */
-.folders {
+.browse {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  min-height: 0;
+}
+
+/* The Filters column: slides shut and open (instantly with reduced motion). */
+.sidebar {
+  flex: none;
+  width: var(--library-books-width);
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px 12px 64px;
-  border-right: 1px solid var(--border);
+  min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  padding: var(--space-5) var(--space-3) var(--corner-clearance);
+  border-right: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+  transition:
+    width var(--duration-drawer) ease,
+    padding var(--duration-drawer) ease,
+    visibility 0s;
 }
 
-.folder-list {
+.sidebar.collapsed {
+  width: 0;
+  padding-right: 0;
+  padding-left: 0;
+  border-right: none;
+  visibility: hidden;
+  transition:
+    width var(--duration-drawer) ease,
+    padding var(--duration-drawer) ease,
+    visibility 0s var(--duration-drawer);
+}
+
+.sidebar > * {
+  min-width: calc(var(--library-books-width) - 2 * var(--space-3));
+}
+
+.column-title {
+  padding: 0 var(--space-3) var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.sections {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: var(--space-4);
+}
+
+.section h3 {
+  font: inherit;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  margin-bottom: var(--space-2);
+  padding: var(--space-1);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-label);
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.section-title svg.i {
+  width: 14px;
+  height: 14px;
+  transition: transform var(--duration-drawer) ease;
+}
+
+.section-title[aria-expanded="false"] svg.i {
+  transform: rotate(-90deg);
 }
 
 .folder {
   display: flex;
   align-items: center;
-  gap: 4px;
-}
-
-.folder > .pick {
-  flex: 1;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-  border-color: transparent;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-radius: var(--radius-md);
   background: transparent;
+  font-size: var(--text-sm);
   text-align: left;
+  cursor: pointer;
 }
 
-.folder > .pick span:first-child {
+.folder svg.i {
+  width: 16px;
+  height: 16px;
+}
+
+.folder-name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.folder > .pick[aria-current="true"] {
-  background: var(--accent-soft);
-  font-weight: 600;
+.count {
+  flex: none;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
 }
 
-.confirm {
+.folder:hover {
+  background: var(--color-surface-sunken);
+}
+
+.folder[aria-current="page"] {
+  background: var(--color-accent-soft);
+  color: var(--color-link);
+  font-weight: var(--weight-semibold);
+}
+
+.folder[aria-current="page"] .count {
+  background: var(--color-surface);
+  color: var(--color-link);
+}
+
+.tag-search {
+  width: 100%;
+  min-height: var(--control-height-sm) !important;
+  margin-bottom: var(--space-2);
+}
+
+.chips {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 8px;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
-.confirm p {
-  margin: 0;
-}
-
-.confirm .row {
-  display: flex;
-  gap: 6px;
-}
-
-.confirm.bar {
-  flex-direction: row;
+.chip {
+  display: inline-flex;
   align-items: center;
-  margin: 0;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
-  background: var(--sunken);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--text-xs);
+  cursor: pointer;
 }
 
-.confirm.bar p {
+.chip:hover {
+  background: var(--color-surface-sunken);
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+/* Greyed, but kept readable (no opacity), as the app's disabled controls are. */
+.chip[aria-disabled="true"] {
+  border-style: dashed;
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.chip[aria-disabled="true"]:hover {
+  background: var(--color-surface);
+}
+
+.chip.muted:not([aria-pressed="true"]) {
+  color: var(--color-text-muted);
+}
+
+.chip.italic {
+  font-style: italic;
+}
+
+.yes-no {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.yes-no span {
   flex: 1;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
 }
 
 .main {
-  display: flex;
-  flex-direction: column;
+  flex: 1;
   min-width: 0;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: var(--space-5) var(--space-5) 0;
+}
+
+.main > .error,
+.main > .muted {
+  margin-bottom: var(--space-3);
 }
 
 .toolbar {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 12px;
-  border-bottom: 1px solid var(--border);
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
 }
 
-.toolbar input[type="search"] {
-  flex: 0 1 260px;
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for the focus ring on the edge covers, and the app's Settings gear below. */
+  margin: 0 calc(-1 * var(--space-1));
+  padding: var(--space-1) var(--space-1) var(--corner-clearance);
 }
 
-.check {
+/* Too narrow for one row: a line break, then the selection pill on the row below. */
+.row-break {
+  display: none;
+}
+
+.pill-below .row-break {
+  display: block;
+  order: 1;
+  flex-basis: 100%;
+  height: 0;
+}
+
+.pill-below .selection {
+  order: 2;
+}
+
+.filter-box {
+  position: relative;
+  display: inline-flex;
+}
+
+.filter {
+  width: var(--select-width);
+  /* Room at the right for the count (and the field's own clear button just before it). */
+  padding-right: calc(var(--space-3) + 9ch) !important;
+}
+
+.count-in-filter {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  transform: translateY(-50%);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The dropdown and its arrow as one control. */
+.sort-control {
+  display: inline-flex;
+}
+
+.sort-control select {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.direction {
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  margin-left: calc(-1 * var(--border-width));
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--color-surface);
+  color: var(--color-link);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.direction:hover {
+  background: var(--color-surface-sunken);
+}
+
+/* The filter and the sort order show no focus ring after a click; moving there with Tab still shows it, as the app
+   does everywhere (data-input, set in library.js). */
+:root[data-input="pointer"] .filter:focus-visible,
+:root[data-input="pointer"] .sort-control select:focus-visible,
+:root[data-input="pointer"] .direction:focus-visible {
+  outline: none;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* Exactly as tall as the toolbar's buttons, so the row doesn't grow when it appears. */
+.selection {
+  --sel-btn-height: calc(var(--control-height) - 2 * var(--space-1) - 2 * var(--border-width));
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
+  height: var(--control-height);
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border: var(--border-width) solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  font-size: var(--text-sm);
 }
 
-.empty {
-  padding: 24px 12px;
-  margin: 0;
+.selected-count {
+  margin-right: var(--space-2);
+  color: var(--color-link);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
 }
 
-.grid {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  align-content: start;
-  gap: 16px;
+.sel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--sel-btn-height);
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sel-btn:hover {
+  background: var(--color-surface);
+}
+
+.sel-btn.primary {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.sel-btn.primary:hover {
+  background: var(--color-accent-hover);
+}
+
+.sel-btn.danger {
+  background: var(--color-danger-fill);
+  color: var(--color-accent-text);
+}
+
+.sel-btn.clear {
+  width: var(--sel-btn-height);
+  padding: 0;
+  color: var(--color-text-muted);
+}
+
+/* Continue, with a ▾ joined to it. */
+.continue {
+  display: inline-flex;
+}
+
+.continue .cont-main {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.continue .more {
+  margin-left: calc(-1 * var(--border-width));
+  padding: 0 var(--space-2);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.continue-list {
+  position: fixed;
+  inset: auto;
+  width: var(--select-width);
+  max-height: var(--settings-list-height);
   margin: 0;
-  padding: 12px;
-  list-style: none;
+  padding: var(--space-1);
   overflow-y: auto;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-text);
+}
+
+.continue-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.continue-list .row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.continue-list .row:hover,
+.continue-list .mark:hover {
+  background: var(--color-surface-sunken);
+}
+
+.continue-list .name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.continue-list .page {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.continue-list .mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.continue-list .mark[aria-pressed="true"] {
+  color: var(--color-link);
+}
+
+.continue-list .empty {
+  padding: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* --- The grid ----------------------------------------------------------------------------------------------------- */
+
+/* No text selection here: a Shift+click selects a range of PDFs, not everything between two clicks on the page. */
+.grid {
+  user-select: none;
+  display: grid;
+  /* Fixed-width columns: a cover stays the same size whatever the room (the details panel, the window). */
+  grid-template-columns: repeat(auto-fill, var(--pdf-cover-width));
+  gap: var(--space-5);
+}
+
+.grid.cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--pdf-card-width)), 1fr));
+  gap: var(--space-3);
+}
+
+.item {
+  position: relative;
+}
+
+/* The selection circle, ⓘ and the star sit on the cover; they show on hover or focus. */
+.pick,
+.info-btn,
+.star-btn {
+  --hit: var(--control-height);
+  position: absolute;
+  z-index: 1;
+  top: var(--space-3);
+  width: var(--icon-size);
+  height: var(--icon-size);
+  padding: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  opacity: 0;
+}
+
+/* Each small circle answers to a larger (invisible) area. */
+.pick::after,
+.info-btn::after,
+.star-btn::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--icon-size) - var(--hit)) / 2);
+  border-radius: var(--radius-pill);
+}
+
+/* A round checkbox: an empty circle, filled with a check mark when ticked. */
+.pick {
+  left: var(--space-3);
+  display: grid;
+  place-content: center;
+  margin: 0;
+  border: calc(2 * var(--border-width)) solid var(--color-border-strong);
+  appearance: none;
+  cursor: pointer;
+}
+
+.pick:checked {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.pick:checked::before {
+  content: "";
+  width: var(--space-2);
+  height: var(--space-1);
+  margin-top: calc(-1 * var(--border-width));
+  border: solid var(--color-accent-text);
+  border-width: 0 0 calc(2 * var(--border-width)) calc(2 * var(--border-width));
+  transform: rotate(-45deg);
+}
+
+.info-btn {
+  right: var(--space-3);
+  display: grid;
+  place-items: center;
+  border: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.info-btn svg.i,
+.star-btn svg.i {
+  width: calc(var(--icon-size) * 0.8);
+  height: calc(var(--icon-size) * 0.8);
+}
+
+.info-btn[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+/* The star sits in the cover's bottom right corner (the cover is 3:4). */
+.star-btn {
+  --cover: calc(var(--pdf-cover-width) - 2 * var(--space-2));
+  top: calc(var(--space-2) + var(--cover) * 4 / 3 - var(--icon-size) - var(--space-2));
+  right: calc(2 * var(--space-2));
+  display: grid;
+  place-items: center;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.cards .star-btn {
+  --cover: var(--pdf-card-cover-width);
+  top: calc(var(--border-width) + var(--space-2) + var(--cover) * 4 / 3 - var(--icon-size) - var(--space-2));
+  right: auto;
+  left: calc(var(--border-width) + var(--space-2) + var(--cover) - var(--icon-size) - var(--space-2));
+}
+
+.star-btn[aria-pressed="true"] {
+  opacity: 1;
+  color: var(--color-star);
+}
+
+.item:hover .pick,
+.item:hover .info-btn,
+.item:hover .star-btn,
+.star-btn:focus-visible,
+.pick:focus-visible,
+.info-btn:focus-visible,
+.info-btn[aria-pressed="true"],
+.item:has(.card:focus-visible) .pick,
+.item:has(.card:focus-visible) .info-btn,
+.item:has(.card:focus-visible) .star-btn,
+.selecting .pick {
+  opacity: 1;
+}
+
+/* Touch screens have no hover: the controls always show there. */
+@media (hover: none) {
+  .pick,
+  .info-btn,
+  .star-btn {
+    opacity: 1;
+  }
+}
+
+/* On a touch screen, a full-size area to hit with a finger. */
+@media (pointer: coarse) {
+  .pick,
+  .info-btn,
+  .star-btn {
+    --hit: var(--control-height-lg);
+  }
+}
+
+.picked .cover {
+  outline: var(--focus-ring) solid var(--color-accent);
 }
 
 .card {
-  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-2);
   width: 100%;
-  padding: 6px;
-  border: 2px solid transparent;
-  border-radius: 8px;
+  padding: var(--space-2);
+  border: none;
+  border-radius: var(--radius-md);
   background: transparent;
+  color: var(--color-text);
   text-align: left;
+  cursor: pointer;
 }
 
-.card[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+.card:hover {
+  background: var(--color-surface-sunken);
 }
 
 .cover {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   aspect-ratio: 3 / 4;
-  border-radius: 4px;
-  background: var(--sunken);
   overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
 }
 
 .cover img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
-.card .name {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.name {
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
 }
 
-.card .star {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  color: var(--star);
+/* Card view: the cover at the left, the name, tags and short description beside it. */
+.cards .card {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-3);
+  height: 100%;
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
 }
 
-.star svg,
-.card .star svg {
-  fill: currentColor;
+.cards .cover {
+  flex: none;
+  width: var(--pdf-card-cover-width);
 }
 
-.details {
-  width: 300px;
-  padding: 12px;
-  border-left: 1px solid var(--border);
-  overflow-y: auto;
-}
-
-.details form,
-.details .stack {
+.card .info {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
+  /* Room for the ⓘ button in the card's top right corner. */
+  padding-right: var(--control-height);
 }
 
-.details .cover {
-  width: 120px;
+.cards .name {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
 }
 
-.details .row {
+.tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
-.field {
+.tag,
+.panel .tags li {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+}
+
+/* At most four lines; the whole text is in the details panel. */
+.short {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+/* --- Details panel ------------------------------------------------------------------------------------------------ */
+
+.panel {
+  position: relative;
+  flex: none;
+  width: var(--width, var(--pdf-panel-width));
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-weight: 500;
+  min-height: 0;
+  border-left: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+/* The left edge: drag it to resize. */
+.resizer {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--space-1));
+  width: var(--space-2);
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resizer:hover,
+.resizer:focus-visible {
+  background: var(--color-accent-soft);
+}
+
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.head .label {
+  flex: 1;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.head .btn {
+  border-color: transparent;
+  font-size: var(--text-lg);
+}
+
+/* Old and new details on top of each other while they fade. Fingers scroll up and down; a sideways swipe turns. */
+.stack {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  touch-action: pan-y;
+}
+
+.body {
+  grid-area: 1 / 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-5) var(--corner-clearance);
+}
+
+.cover-wrap {
+  position: relative;
+  align-self: center;
+  display: flex;
+  max-width: 100%;
+}
+
+/* Every cover gets the same height at most; a narrow panel shrinks it. */
+.cover-wrap .cover {
+  width: auto;
+  max-width: 100%;
+  max-height: var(--pdf-panel-cover-height);
+  aspect-ratio: auto;
+}
+
+.panel .star {
+  display: grid;
+  place-items: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.panel .star.on-cover {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+}
+
+.panel .star[aria-pressed="true"] {
+  color: var(--color-star);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Read is the main action: a row of its own. */
+.read {
+  width: 100%;
+}
+
+.panel .name {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.panel .tags li {
+  font-size: var(--text-sm);
+}
+
+.panel .short {
+  display: block;
+  color: var(--color-text);
+}
+
+/* The DM's own text keeps its line breaks. */
+.description {
+  color: var(--color-text-muted);
+  line-height: var(--leading-normal);
+  white-space: pre-line;
 }
 
 .facts {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 2px 12px;
+  gap: var(--space-1) var(--space-3);
   margin: 0;
-  color: var(--muted);
-  word-break: break-all;
+  font-size: var(--text-sm);
+}
+
+.facts dt {
+  color: var(--color-text-muted);
 }
 
 .facts dd {
   margin: 0;
 }
 
-button.starred {
-  color: var(--star);
+.path {
+  overflow-wrap: anywhere;
 }
+
+/* --- Reader ------------------------------------------------------------------------------------------------------- */
 
 .reader {
-  position: fixed;
-  inset: 0;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
+  min-height: 0;
 }
 
-.reader-top {
+.bar {
+  flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
 }
 
-.reader-top h1 {
-  flex: 1;
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
+.reader-title {
+  min-width: 0;
   overflow: hidden;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.pages {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  overflow: auto;
-  background: var(--sunken);
+.bar .btn {
+  font-size: var(--text-md);
 }
 
-/* Auto margins centre a page, yet one wider than the window still scrolls to its left edge. */
-.page {
+.toggle[aria-pressed="true"] {
+  color: var(--color-link);
+}
+
+.zoom {
+  min-width: var(--control-height-lg);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pane {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-5) var(--space-5) var(--corner-clearance);
+  background: var(--color-surface-sunken);
+}
+
+/* As wide as the widest page, so a zoomed-in page scrolls to both edges instead of being cut off on the left. */
+.pages {
+  width: max-content;
+  min-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet {
+  width: calc(var(--reading-width) * var(--zoom));
   flex: none;
-  margin: 0 auto;
-  background: var(--page);
+  background: #ffffff;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
 }
 
-.page canvas {
+.sheet img {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-/* Settings → Library panel: sized to its content (the app sets the frame's height). */
+.sheet .error {
+  display: block;
+  padding: var(--space-3);
+}
+
+/* --- Dialogs (Edit details, Edit tags) ---------------------------------------------------------------------------- */
+
+.pdf-dialog {
+  width: min(100% - 2 * var(--space-4), var(--dialog-width));
+  padding: var(--space-6);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.pdf-dialog::backdrop {
+  background: var(--color-backdrop);
+}
+
+.pdf-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.pdf-dialog h2 {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.field > span:first-child,
+.field > label,
+legend {
+  font-weight: var(--weight-semibold);
+}
+
+.file {
+  overflow-wrap: anywhere;
+}
+
+.date {
+  align-self: flex-start;
+}
+
+.pdf-dialog .actions {
+  justify-content: flex-end;
+}
+
+fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+}
+
+.bulk-remove {
+  max-height: var(--settings-list-height);
+  overflow-y: auto;
+}
+
+.bulk-remove label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+}
+
+/* The tag field: chips and a field in one box, with the tags in use listed under it. */
+.tag-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.tag-input:focus-within {
+  outline: var(--focus-ring) solid var(--color-focus);
+  outline-offset: var(--border-width);
+}
+
+.tag-chips {
+  display: contents;
+}
+
+.tag-input input {
+  flex: 1;
+  min-width: 128px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+}
+
+.chip-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-left: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  font-size: var(--text-sm);
+}
+
+.chip-tag .remove {
+  display: inline-flex;
+  padding: var(--space-1);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.chip-tag .remove svg.i {
+  width: 14px;
+  height: 14px;
+}
+
+.suggestions {
+  position: fixed;
+  inset: auto;
+  max-height: calc(8 * var(--control-height-sm));
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-text);
+}
+
+.suggestions li {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.suggestions li.highlighted {
+  background: var(--color-accent-soft);
+}
+
+/* --- Narrow windows ----------------------------------------------------------------------------------------------- */
+
+@media (max-width: 900px) {
+  .browse {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .sidebar {
+    width: auto;
+    max-height: var(--library-stacked-height);
+    padding-bottom: var(--space-5);
+    border-right: none;
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+
+  .sidebar.collapsed {
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+
+  .main,
+  .list {
+    overflow: visible;
+  }
+
+  /* Over the content at the right, full height, not resizable. */
+  .panel {
+    position: fixed;
+    z-index: 10;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(340px, 85vw);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .resizer {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .sidebar.collapsed,
+  .section-title svg.i {
+    transition: none;
+  }
+}
+
+/* --- Settings → Library panel: sized to its content (the app sets the frame's height) ----------------------------- */
+
 html:has(.settings),
-html:has(.settings) body {
+html:has(.settings) body,
+html:has(.start-page),
+.start-page,
+html:has(.preview-page),
+.preview-page {
   height: auto;
+  background: transparent;
+}
+
+/* --- Search preview: the info panel's details in the app's preview pane (which sets the width and scrolls) ------- */
+
+/* Never the narrow window's overlay: it would take the frame's height, which follows the page's, and grow without end. */
+.panel.preview-panel {
+  position: static;
+  inset: auto;
+  width: auto;
+  border-left: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.preview-panel .body {
+  overflow: visible;
+  padding: 0 0 var(--space-3);
+}
+
+/* --- Start screen: Continue reading, beside the campaigns (the app sets the frame's height) ----------------------- */
+
+.start-reading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 2px;
+}
+
+.start-reading .column-title {
+  padding: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+}
+
+/* Covers as tall as a campaign tile (--cover-height, set by start.js), side by side. */
+.reading-covers {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The list items take the cover's size. */
+.reading-cover {
+  position: relative;
+  display: block;
+  height: var(--cover-height);
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  cursor: pointer;
+}
+
+.reading-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The name and tags show over the cover on hover or focus. */
+.reading-cover .caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  text-align: left;
+  opacity: 0;
+  transition: opacity var(--duration-drawer) ease;
+}
+
+.reading-cover:hover .caption,
+.reading-cover:focus-visible .caption {
+  opacity: 1;
+}
+
+.reading-cover .name {
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.reading-cover .tags {
+  color: var(--color-text-muted);
+}
+
+/* How far in the page read is. */
+.read-bar {
+  position: absolute;
+  inset: auto auto 0 0;
+  width: calc(var(--read) * 100%);
+  height: var(--space-1);
+  background: var(--color-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-cover .caption {
+    transition: none;
+  }
 }
 
 .settings {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-5);
   padding: 2px;
 }
 
-.settings section {
+.settings section,
+.settings .accordion,
+.settings .confirm {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
-.settings h2,
-.settings h3 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
+.settings .title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.settings .subheading {
+  display: inline;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.settings summary {
+  cursor: pointer;
 }
 
 .settings .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .settings-list {
   display: flex;
   flex-direction: column;
-  max-height: 240px;
-  margin: 0;
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  list-style: none;
+  max-height: var(--settings-list-height);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
   overflow-y: auto;
 }
 
 .settings-folder {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+}
+
+.settings-folder svg.i {
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-muted);
 }
 
 .settings-folder .grow {
@@ -464,6 +1620,75 @@ html:has(.settings) body {
   white-space: nowrap;
 }
 
-.problem {
-  color: var(--danger);
+.settings li.confirm {
+  padding: var(--space-2) 0;
+}
+
+.settings .limit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* DriveThruRPG */
+#drpg-report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+#drpg-report .report-title {
+  font-weight: var(--weight-semibold);
+}
+
+#drpg-report h3 {
+  display: inline;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+/* Each list folds away under its title. */
+#drpg-report summary {
+  padding: var(--space-1) 0;
+  cursor: pointer;
+}
+
+#drpg-report details[open] summary {
+  margin-bottom: var(--space-2);
+}
+
+#drpg-report li {
+  padding: var(--space-1) 0;
+  overflow-wrap: anywhere;
+}
+
+.settings .check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.settings .check input {
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.settings-group .row input {
+  flex: 1;
+  min-width: 12em;
+}
+
+.settings-group select {
+  width: min(100%, var(--select-width));
+}
+
+.settings .limit select {
+  min-height: var(--control-height-sm);
 }

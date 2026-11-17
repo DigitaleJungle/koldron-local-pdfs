@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>DriveThruRPG settings</title>
+    <script src="theme.js"></script>
+    <link rel="stylesheet" href="library.css" />
+    <script type="module" src="integrations.js"></script>
+  </head>
+  <body>
+    <div id="panel" class="settings">
+      <h2 class="title">DriveThruRPG</h2>
+      <label class="check"><input type="checkbox" id="drpg-on" /> Activate DriveThruRPG</label>
+      <p class="muted">Keeps a folder in step with your own DriveThruRPG purchases (PDFs only), filed as the DriveThruRPG app files them, and shows them in Local PDF's. DriveThruRPG doesn't document this connection, so it may stop working.</p>
+      <div id="drpg-setup" class="settings-group" hidden>
+        <div class="field">
+          <label for="drpg-key">Application key</label>
+          <div id="drpg-key-saved" class="row" hidden>
+            <span>Saved in the system keychain</span>
+            <button type="button" id="drpg-key-replace" class="btn small">Replace</button>
+            <button type="button" id="drpg-key-remove" class="btn small">Remove</button>
+          </div>
+          <div id="drpg-key-removed" class="row" hidden>
+            <span>Removed when you save</span>
+            <button type="button" id="drpg-key-undo" class="btn small">Undo</button>
+          </div>
+          <div id="drpg-key-new" class="row" hidden>
+            <input id="drpg-key" type="password" autocomplete="off" spellcheck="false" />
+            <button type="button" id="drpg-key-cancel" class="btn small" hidden>Cancel</button>
+          </div>
+          <span class="muted">Make one on drivethrurpg.com under Account → Library App Keys. It's checked with DriveThruRPG when you save.</span>
+        </div>
+        <label class="field"><span>Sync folder</span> <select id="drpg-folder"></select></label>
+        <label class="check"><input type="checkbox" id="drpg-autosync" /> Autosync on scan</label>
+        <p class="muted">With Autosync on scan, Scan folders downloads the latest files from DriveThruRPG first (a quick sync). Check, Quick sync and Full sync are in Settings → Library.</p>
+      </div>
+      <p id="drpg-error" class="error" role="alert" hidden></p>
+    </div>
+  </body>
+</html>
