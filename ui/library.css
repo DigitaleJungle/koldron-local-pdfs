@@ -64,6 +64,8 @@
   --reading-width: 860px;
   --dialog-width: 560px;
   --duration-drawer: 200ms;
+  --duration-hover: 400ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   /* The app's Settings gear sits fixed in the page's bottom-left corner. */
   --corner-clearance: 64px;
 
@@ -1425,12 +1427,11 @@ legend {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sidebar,
-  .sidebar.collapsed,
-  .section-title svg.i {
-    transition: none;
-  }
+/* data-motion: the app's Settings → Animations, set by theme.js. */
+[data-motion="reduce"] .sidebar,
+[data-motion="reduce"] .sidebar.collapsed,
+[data-motion="reduce"] .section-title svg.i {
+  transition: none;
 }
 
 /* --- Settings → Library panel: sized to its content (the app sets the frame's height) ----------------------------- */
@@ -1505,9 +1506,16 @@ html:has(.preview-page),
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform var(--duration-hover) var(--ease-out);
+  will-change: transform; /* its own layer: no repaint stutter while it scales */
 }
 
-/* The name and tags show over the cover on hover or focus. */
+.reading-cover:hover img,
+.reading-cover:focus-visible img {
+  transform: scale(1.05);
+}
+
+/* The name and tags slide up over the cover on hover or focus. */
 .reading-cover .caption {
   position: absolute;
   inset: auto 0 0;
@@ -1520,12 +1528,16 @@ html:has(.preview-page),
   font-size: var(--text-xs);
   text-align: left;
   opacity: 0;
-  transition: opacity var(--duration-drawer) ease;
+  transform: translateY(var(--space-2));
+  transition:
+    opacity var(--duration-hover) var(--ease-out),
+    transform var(--duration-hover) var(--ease-out);
 }
 
 .reading-cover:hover .caption,
 .reading-cover:focus-visible .caption {
   opacity: 1;
+  transform: none;
 }
 
 .reading-cover .name {
@@ -1546,10 +1558,9 @@ html:has(.preview-page),
   background: var(--color-accent);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .reading-cover .caption {
-    transition: none;
-  }
+[data-motion="reduce"] .reading-cover img,
+[data-motion="reduce"] .reading-cover .caption {
+  transition: none;
 }
 
 .settings {

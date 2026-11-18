@@ -16,7 +16,7 @@ const MIN_ZOOM = 50;
 const MAX_ZOOM = 200;
 const ZOOM_STEP = 10;
 const SWIPE_DISTANCE = 60;
-export const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const reduceMotion = () => document.documentElement.dataset.motion === "reduce"; // set by theme.js
 
 const R = {
   key: null,
