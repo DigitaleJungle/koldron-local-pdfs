@@ -7,7 +7,7 @@
   "permissions": ["folders:read", "folders:write", "secrets", "search", "net:api.drivethrurpg.com", "net:watermark.drivethrurpg.com"],
   "settings": [
     { "section": "library", "entry": "ui/settings.html" },
-    { "section": "integrations", "entry": "ui/integrations.html" }
+    { "section": "integrations", "entry": "ui/integrations.html", "label": "DriveThruRPG" }
   ],
   "start": "ui/start.html",
   "preview": "ui/preview.html",
