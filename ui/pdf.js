@@ -305,6 +305,38 @@ export async function pageImage(doc, book, number, px, wanted) {
   return URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
 }
 
+/** Page `number`'s words as `{ str, x, y, w, h }` (page units, `y` the baseline from the top), with the page's size.
+ *  A scanned page has none. */
+export async function pageWords(doc, number) {
+  const page = await doc.getPage(number);
+  const viewport = page.getViewport({ scale: 1 });
+  const content = await page.getTextContent();
+  const items = content.items
+    .filter((i) => typeof i.str === "string")
+    .map((i) => {
+      const t = pdfjs.Util.transform(viewport.transform, i.transform);
+      return { str: i.str, x: t[4], y: t[5], w: i.width, h: Math.hypot(t[2], t[3]) };
+    });
+  return { items, width: viewport.width, height: viewport.height };
+}
+
+/** The part of page `number` inside a box (fractions of its width and height), drawn sharp as a PNG: at most `max`
+ *  pixels on its longer side, and never more than four times the page's own size. */
+export async function regionPng(doc, number, f, max = 1024) {
+  const page = await doc.getPage(number);
+  const base = page.getViewport({ scale: 1 });
+  const [w, h] = [(f.x1 - f.x0) * base.width, (f.y1 - f.y0) * base.height];
+  const scale = Math.min(4, max / Math.max(w, h));
+  const viewport = page.getViewport({ scale, offsetX: -f.x0 * base.width * scale, offsetY: -f.y0 * base.height * scale });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(w * scale));
+  canvas.height = Math.max(1, Math.round(h * scale));
+  await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+  const blob = await new Promise((done) => canvas.toBlob(done, "image/png"));
+  if (!blob) throw new Error("Couldn't draw the picture.");
+  return blob.arrayBuffer();
+}
+
 export function revealPdf(book) {
   return call("folders.reveal", book.folder, book.path);
 }

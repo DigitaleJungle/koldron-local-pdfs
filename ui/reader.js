@@ -6,6 +6,7 @@
 import { cachedSizes, cover, measureSizes, openPdf, pageImage } from "./pdf.js";
 import { book, go, neighbour, snapshot, toggleStar } from "./library.js";
 import { renderPanel } from "./panel.js";
+import { stopSelecting } from "./capture.js";
 import { ICONS, icon, readingAt, setBookmark, setView, store, view } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -40,6 +41,9 @@ const R = {
 };
 
 export const readerKey = () => R.key;
+/** The open PDF (pdf.js's document) and the page in view, for taking text into a homebrew form (capture.js). */
+export const readerDoc = () => R.doc;
+export const readerPage = () => R.page;
 
 const sheet = (index) => pane.querySelector(`[data-page="${index}"]`);
 
@@ -176,6 +180,7 @@ function setSheet(index) {
     const img = document.createElement("img");
     img.src = src ?? R.coverSrc;
     img.alt = `Page ${index + 1}`;
+    img.draggable = false; // a box dragged on the page (capture.js) must not drag the image
     li.replaceChildren(img);
   } else if (R.failed.has(index)) {
     const span = document.createElement("span");
@@ -219,6 +224,7 @@ function unload(index) {
 }
 
 export function closeReader() {
+  stopSelecting();
   R.abort?.abort();
   R.observer?.disconnect();
   clearTimeout(R.pageTimer);

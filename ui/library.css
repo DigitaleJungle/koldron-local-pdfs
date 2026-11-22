@@ -1208,6 +1208,7 @@ textarea {
 }
 
 .sheet {
+  position: relative;
   width: calc(var(--reading-width) * var(--zoom));
   flex: none;
   background: #ffffff;
@@ -1223,6 +1224,64 @@ textarea {
 .sheet .error {
   display: block;
   padding: var(--space-3);
+}
+
+/* --- Create homebrew ------------------------------------------------------------------------------------------ */
+
+.create svg {
+  margin-left: var(--space-1);
+}
+
+.create-menu {
+  position: fixed;
+  inset: auto;
+  min-width: 160px;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-text);
+}
+
+.create-menu .row {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.create-menu .row:hover,
+.create-menu .row:focus-visible {
+  background: var(--color-surface-sunken);
+}
+
+/* While a homebrew form is open beside the reader, its bar has only what's needed to take from the PDF. */
+.reader.creating :is(#reader-title, #reader-page, #reader-star, #reader-bookmark, #reader-details, #zoom) {
+  display: none;
+}
+
+/* Select an area: a crosshair, and the pane neither scrolls nor turns under a finger while a box is dragged. */
+.pane.selecting {
+  touch-action: none;
+}
+
+.pane.selecting .sheet {
+  cursor: crosshair;
+  user-select: none;
+}
+
+.capture-box {
+  position: absolute;
+  border: 2px solid var(--color-accent);
+  background: var(--color-accent-soft);
+  opacity: 0.6;
+  pointer-events: none;
 }
 
 /* --- Dialogs (Edit details, Edit tags) ---------------------------------------------------------------------------- */

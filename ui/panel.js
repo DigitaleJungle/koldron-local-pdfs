@@ -4,6 +4,7 @@
 // fades; ✕ or Escape closes it.
 import { closePanel, go, openEditDialog, panelState, showInPanel, swipePanel, toggleStar } from "./library.js";
 import { details } from "./details.js";
+import { startCreating } from "./capture.js";
 import { reduceMotion, swipe } from "./reader.js";
 import { ICONS, icon, setView, view } from "./store.js";
 
@@ -40,7 +41,13 @@ export function renderPanel() {
   const old = [...stack.children];
   if (same && JSON.stringify(shownBook) === JSON.stringify(b) && old.length) return; // nothing changed
   // Built only when shown: it reads the PDF's page count.
-  const body = details(b, { onStar: () => toggleStar(b.key), onRead: state.inReader ? null : () => go({ pdf: b.key }), onEdit: () => openEditDialog(b) });
+  // Create reads the PDF in the reader, with Koldron's homebrew form beside it in this panel's place.
+  const homebrew = (kind) => {
+    closePanel();
+    if (!state.inReader) go({ pdf: b.key });
+    startCreating(kind);
+  };
+  const body = details(b, { onStar: () => toggleStar(b.key), onRead: state.inReader ? null : () => go({ pdf: b.key }), onEdit: () => openEditDialog(b), onHomebrew: b.offline ? null : homebrew });
   const keepScroll = same ? old.at(-1)?.scrollTop : 0;
   shownKey = b.key;
   shownBook = b;
