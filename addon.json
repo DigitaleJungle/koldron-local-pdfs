@@ -2,7 +2,7 @@
   "api": 1,
   "id": "local-pdfs",
   "name": "Local PDF's",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "license": "MPL-2.0",
   "permissions": ["folders:read", "folders:write", "secrets", "search", "homebrew", "net:api.drivethrurpg.com", "net:watermark.drivethrurpg.com"],
   "settings": [

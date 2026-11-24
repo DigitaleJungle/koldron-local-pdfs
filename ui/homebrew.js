@@ -195,11 +195,42 @@ function sensesOf(text) {
 const found = (text, words) => words.filter((w) => new RegExp(`\\b${w}\\b`, "i").test(text));
 const crOf = (s) => (s.includes("/") ? num(s.split("/")[0]) / num(s.split("/")[1]) : num(s));
 
+/** "Description: text" (or a "Description" line alone): it and the lines after it, up to a section heading, are the
+ *  monster's description. */
+const DESCRIPTION = /^description(?:\s*:\s*(.*)|:?)$/i;
+const isSection = (line) => SECTIONS[line.replace(/:$/, "").toLowerCase()] !== undefined;
+
 /** A monster from its stat block. */
 export function parseMonster(text) {
-  const lines = blockOf(text, (heading) => SECTIONS[heading.replace(/:$/, "").toLowerCase()] !== undefined);
+  return readMonster(text).monster;
+}
+
+/** The text of a monster's stat block that wasn't recognised (it went into the description), in reading order; empty
+ *  for the other kinds. */
+export function unrecognized(id, text) {
+  return id === "monster" ? readMonster(text).unrecognized : [];
+}
+
+/** A monster, and the pieces of text it couldn't place. Those go into the description, in reading order with the
+ *  "Description:" text, so nothing is lost. */
+function readMonster(text) {
+  const lines = blockOf(text, (heading) => isSection(heading) || DESCRIPTION.test(heading));
   const start = firstLine(lines);
-  if (start < 0) return { name: "" };
+  if (start < 0) return { monster: { name: "" }, unrecognized: [] };
+  /** The description's pieces: `at` is where in `lines` it was, `known` whether it came after "Description:". */
+  const pieces = [];
+  const leftOver = (at, text) => text && pieces.push({ at, text, known: false });
+  // "Description:": taken out first (its lines left blank), so nothing else reads them.
+  for (let d = start + 1; d < lines.length; d++) {
+    const m = lines[d].match(DESCRIPTION);
+    if (!m) continue;
+    const block = m[1] ? [m[1]] : [];
+    let j = d + 1;
+    for (; j < lines.length && !isSection(lines[j]); j++) block.push(lines[j]);
+    pieces.push({ at: d, text: paragraphs(block).join("\n\n"), known: true });
+    lines.fill("", d, j);
+    d = j - 1;
+  }
   // A name the PDF has no text for (a font without it) leaves the size and type line first: no name then.
   const named = !TYPE_LINE.test(lines[start]);
   const monster = { name: named ? nameOf(lines[start]) : "" };
@@ -223,7 +254,7 @@ export function parseMonster(text) {
   for (; end < lines.length; end++) {
     const line = lines[end];
     if (!line) continue;
-    if (SECTIONS[line.replace(/:$/, "").toLowerCase()] !== undefined) break;
+    if (isSection(line)) break;
     const m = line.match(LABEL);
     if (m) {
       label = m[1].toLowerCase();
@@ -239,8 +270,11 @@ export function parseMonster(text) {
       continue;
     }
     if (/^(str|dex|con|int|wis|cha|mod|save)\b/i.test(line) || /^\d{1,2}\s*\(/.test(line)) continue;
+    // The ability table's loose bits ("+8 +8", "(+0)") aren't text.
+    if (/^(?:[+-]?\s?\d+|[()]|\s)+$/.test(line)) continue;
     if (label && entryStart(line)) break;
     if (label && !["challenge", "cr", "proficiency bonus", "pb", "armor class", "ac", "hit points", "hp"].includes(label)) fields[label] += ` ${line}`;
+    else leftOver(end, line);
   }
   const header = lines.slice(i, end).join("\n");
 
@@ -292,20 +326,29 @@ export function parseMonster(text) {
   // The sections: 2014's traits come first without a heading.
   let section = "special_abilities";
   let body = [];
+  let bodyAt = end;
   const flush = () => {
     const list = namedTexts(body, section === "legendary_actions" ? "Legendary Actions" : "");
-    if (list.length) monster[section] = [...(monster[section] ?? []), ...list];
+    // Text with no name (not "Name. Text") isn't a trait or an action.
+    for (const e of list) if (!e.name) leftOver(bodyAt, e.desc);
+    const named = list.filter((e) => e.name);
+    if (named.length) monster[section] = [...(monster[section] ?? []), ...named];
     body = [];
   };
-  for (const line of lines.slice(end)) {
+  lines.slice(end).forEach((line, k) => {
     const heading = SECTIONS[line.replace(/:$/, "").toLowerCase()];
     if (heading) {
       flush();
       section = heading;
+      bodyAt = end + k + 1;
     } else body.push(line);
-  }
+  });
   flush();
-  return monster;
+
+  pieces.sort((a, b) => a.at - b.at);
+  const description = pieces.map((p) => p.text).filter(Boolean).join("\n\n");
+  if (description) monster.description = description;
+  return { monster, unrecognized: pieces.filter((p) => !p.known).map((p) => p.text) };
 }
 
 // --- Magic items --------------------------------------------------------------------------------------------------

@@ -5,7 +5,7 @@
 // which fills what's still empty and adds what's new without touching what was typed. Select a picture: the part of the page
 // in a box, drawn sharp, becomes the form's picture (`homebrew.setPicture`).
 import { textInBox } from "./boxtext.js";
-import { KINDS, changes, parseDraft } from "./homebrew.js";
+import { KINDS, changes, parseDraft, unrecognized } from "./homebrew.js";
 import { call, onContext } from "./koldron.js";
 import { pageWords, regionPng } from "./pdf.js";
 import { readerDoc, readerPage } from "./reader.js";
@@ -27,6 +27,8 @@ let taken = "";
 let sent = {};
 /** Said once per form: the PDF had no text for the name. */
 let toldName = false;
+/** How many pieces of unrecognised text were already told of (each is said once). */
+let toldUnrecognized = 0;
 /** What a box dragged on a page takes: "text", "picture", or nothing (null). */
 let selecting = null;
 
@@ -35,7 +37,7 @@ const notify = (message) => call("ui.notify", message).catch(() => {});
 /** Opens a new form for a kind (`KINDS[].id`) beside the tab. */
 export async function startCreating(id) {
   const kind = KINDS.find((k) => k.id === id);
-  [taken, sent, toldName] = ["", {}, false];
+  [taken, sent, toldName, toldUnrecognized] = ["", {}, false, 0];
   try {
     await call("homebrew.openDraft", kind.kind, {});
   } catch (e) {
@@ -55,7 +57,7 @@ export const stopSelecting = () => setSelecting(null);
 
 onContext((context) => {
   const kind = KINDS.find((k) => k.kind === context?.homebrew?.kind) ?? null;
-  if (!kind || kind !== open) [taken, sent, toldName] = ["", {}, false]; // a form closed, or another opened
+  if (!kind || kind !== open) [taken, sent, toldName, toldUnrecognized] = ["", {}, false, 0]; // a form closed, or another opened
   open = kind;
   selectButton.hidden = pageButton.hidden = documentButton.hidden = pictureButton.hidden = !open;
   $("reader").classList.toggle("creating", !!open); // the bar shows only these, the pages and zoom
@@ -108,6 +110,13 @@ async function add(text) {
     toldName = true;
     notify("The PDF has no text for the name (its font doesn't carry it). Type the name in the form.");
   }
+  const unknown = unrecognized(open.id, taken);
+  if (unknown.length > toldUnrecognized) {
+    const first = unknown[toldUnrecognized];
+    const more = unknown.length - toldUnrecognized - 1;
+    notify(`Text not recognised, put in the Description: “${first.length > 80 ? `${first.slice(0, 79)}…` : first}”${more ? ` and ${more} more` : ""}.`);
+  }
+  toldUnrecognized = unknown.length;
 }
 
 /** Makes the part of page `number` in a box (fractions) the form's picture. */

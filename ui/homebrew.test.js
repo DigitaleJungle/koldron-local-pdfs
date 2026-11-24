@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changes, parseChapter, parseDraft, parseMagicItem, parseMonster, parseSpell, summary, unwrap } from "./homebrew.js";
+import { changes, parseChapter, parseDraft, parseMagicItem, parseMonster, parseSpell, summary, unrecognized, unwrap } from "./homebrew.js";
 
 const dragon2024 = `# Adult Red Dragon
 Huge Dragon (Chromatic), Chaotic Evil
@@ -133,6 +133,40 @@ The road winds on for days.`);
 
   it("keeps a name that starts with a size word", () => {
     expect(parseMonster("Tiny Servant\nTiny construct, unaligned\nArmor Class 15")).toMatchObject({ name: "Tiny Servant", size: "Tiny", type: "construct", armor_class: [{ value: 15 }] });
+  });
+
+  it("puts what follows \"Description:\" in the description, up to the next section", () => {
+    const m = parseMonster(`Kelrena
+Medium humanoid, neutral
+Armor Class 14
+Description: Kelrena guards the village.
+She avoids combat.
+
+She reports to the druids.
+Actions
+Staff. Melee Weapon Attack: +3 to hit, reach 5 ft.`);
+    expect(m.description).toBe("Kelrena guards the village. She avoids combat.\n\nShe reports to the druids.");
+    expect(m.actions.map((a) => a.name)).toEqual(["Staff"]);
+    expect(unrecognized("monster", "Kelrena\nMedium humanoid, neutral\nDescription: Lore.")).toEqual([]);
+    expect(parseMonster("Kelrena\nMedium humanoid, neutral\n# Description\nLore here.").description).toBe("Lore here.");
+  });
+
+  it("puts text it doesn't recognise in the description, in reading order, and says which", () => {
+    const text = `Kelrena
+Medium humanoid, neutral
+A druid of the Blue Goddess.
+Armor Class 14
+Description: She guards the village.
+Actions
+Staff. Melee Weapon Attack: +3 to hit, reach 5 ft.
+Reactions
+she sometimes flees`;
+    expect(parseMonster(text).description).toBe("A druid of the Blue Goddess.\n\nShe guards the village.\n\nshe sometimes flees");
+    expect(parseMonster(text).reactions).toBeUndefined();
+    expect(unrecognized("monster", text)).toEqual(["A druid of the Blue Goddess.", "she sometimes flees"]);
+    expect(unrecognized("monster", dragon2024)).toEqual([]);
+    expect(unrecognized("monster", owlbear2014)).toEqual([]);
+    expect(unrecognized("spell", "anything")).toEqual([]);
   });
 
   it("keeps a fraction CR and never fails on text that isn't a stat block", () => {
