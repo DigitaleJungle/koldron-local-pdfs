@@ -8,8 +8,7 @@ import { ICONS, addFolder, el, withControlsOff, exportBackup, flush, icon, impor
 import { baseName } from "./data.js";
 import { clearCache, setCacheLimit, trim } from "./pdf.js";
 import { DEFAULT_LIMIT_MB, LIMITS_MB } from "./pagecache.js";
-import { reportParts, syncRunner, syncText } from "./drivethrurpg-ui.js";
-import { LANGUAGES, METHODS, METHOD_NAMES, promptProblem, taggingOf } from "./ai.js";
+import { METHODS, METHOD_NAMES, promptProblem, taggingOf } from "./ai.js";
 import { tagInput } from "./taginput.js";
 import { compareNames } from "./filters.js";
 
@@ -72,7 +71,6 @@ const busy = (action, errorId = "error") => withControlsOff(action, (e) => showE
 function render() {
   $("start-reading").checked = startDraft ?? store.data.startScreen !== false;
   renderFolders();
-  renderDrpg();
   renderTrash();
   renderImport();
   renderTagging();
@@ -88,126 +86,97 @@ function setTagging(changes) {
 }
 
 const METHOD_HELP = {
-  filename: "Only the file name. Fastest and cheapest.",
-  text: "The text of every page (up to about 100,000 characters). Fast and cheap; can't read scanned PDFs.",
-  thumbnail: "The cover image. Needs a model that can read images.",
-  pages: "The pages as small images, the first 50 at most (cover, credits, contents, introduction). Slower and costlier than text; reads scanned PDFs.",
-  pdf: "The original PDF (at most 30 MB). Also reads scanned PDFs.",
+  filename: "The AI gets only the file name.",
+  text: "The AI gets the text of all pages (Max +/- 100,000 characters). This method cannot read scanned PDFs.",
+  thumbnail: "The AI gets the image of the cover. Needs a model that reads images.",
+  pages: "The AI gets small images of the first 50 pages. This method can read scanned PDFs. Needs a model that reads images.",
+  pdf: "The AI gets the original PDF file, to a maximum of 30 MB. This method can read scanned PDFs.",
 };
-$("tag-language").replaceChildren(...Object.entries(LANGUAGES).map(([value, label]) => el("option", { value, textContent: label })));
+/** Speed and cost, shown beside the method. */
+const METHOD_COST = {
+  filename: "Fastest · Lowest cost",
+  text: "Fast · Low cost",
+  thumbnail: "Fast · Low cost",
+  pages: "Slow · High cost",
+  pdf: "Slowest · Highest cost",
+};
 $("ai-method").replaceChildren(...METHODS.map((m) => el("option", { value: m, textContent: METHOD_NAMES[m] })));
-$("tag-language").onchange = (e) => setTagging({ tagLanguage: e.target.value });
 $("ai-method").onchange = (e) => setTagging({ method: e.target.value });
-$("vocabulary-only").onchange = (e) => setTagging({ vocabularyOnly: e.target.checked });
 // Out of range goes back to what it was.
 $("skip-with-tags").onchange = (e) => setTagging({ skipWithTags: (e.target.checkValidity() && e.target.valueAsNumber) || tagging().skipWithTags });
 $("max-tags").onchange = (e) => setTagging({ maxTags: (e.target.checkValidity() && e.target.valueAsNumber) || tagging().maxTags });
 
-const vocabularyField = tagInput({ id: "prompt-vocabulary", suggestions: [] });
+const vocabularyField = tagInput({ id: "prompt-vocabulary", suggestions: [], placeholder: "Preferred tags" });
 $("prompt-vocabulary-slot").replaceWith(vocabularyField.element);
 /** The prompt being edited (its index), or -1 for a new one. */
 let editingPrompt = -1;
 
 function resetPrompt() {
   editingPrompt = -1;
+  $("prompt-dialog").close();
   $("prompt-name").value = $("prompt-text").value = "";
   vocabularyField.reset([], tagsInUse());
+  $("prompt-vocabulary-only").checked = false;
   showError("prompt-error", null);
 }
 const tagsInUse = () => [...new Set(store.books.flatMap((b) => b.tags))].sort(compareNames);
 
 function renderTagging() {
   const t = tagging();
-  $("tag-language").value = t.tagLanguage;
   $("ai-method").value = t.method;
   $("ai-method-help").textContent = METHOD_HELP[t.method];
+  $("ai-method-cost").textContent = METHOD_COST[t.method];
   $("skip-with-tags").value = String(t.skipWithTags);
   $("max-tags").value = String(t.maxTags);
-  $("vocabulary-only").checked = t.vocabularyOnly;
-  $("no-prompts").hidden = t.prompts.length > 0;
   $("prompts").hidden = !t.prompts.length;
   $("prompts").replaceChildren(
     ...t.prompts.map((p, i) => {
-      const edit = el("button", { type: "button", className: "btn small", textContent: "Edit" });
+      const edit = el("button", { type: "button", id: `prompt-edit-${i}`, className: "btn small", textContent: "Edit" });
       edit.setAttribute("aria-label", `Edit ${p.name}`);
-      edit.onclick = () => {
-        editingPrompt = i;
-        $("prompt-name").value = p.name;
-        $("prompt-text").value = p.text;
-        vocabularyField.reset(p.vocabulary, tagsInUse());
-        showError("prompt-error", null);
-        render();
-        $("prompt-name").focus();
-      };
+      edit.onclick = () => openPrompt(i);
       const remove = el("button", { type: "button", className: "btn small", textContent: "Delete" });
       remove.setAttribute("aria-label", `Delete ${p.name}`);
       remove.onclick = () => {
-        if (editingPrompt === i) resetPrompt();
-        else if (editingPrompt > i) editingPrompt--;
         setTagging({ prompts: t.prompts.filter((_, j) => j !== i) });
       };
       const vocabulary = p.vocabulary.length ? ` · Vocabulary: ${plural(p.vocabulary.length, "tag")}` : "";
       return el("li", { className: "settings-folder" }, el("span", { className: "grow", textContent: `${p.name}: ${p.text}${vocabulary}` }), edit, remove);
     }),
   );
-  $("prompt-submit").textContent = editingPrompt >= 0 ? "Update prompt" : "Add prompt";
-  $("prompt-cancel").hidden = editingPrompt < 0;
 }
 
 $("prompt-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const prompts = [...tagging().prompts];
-  const prompt = { name: $("prompt-name").value.trim(), text: $("prompt-text").value.trim(), vocabulary: [...vocabularyField.tags] };
+  const prompt = { name: $("prompt-name").value.trim(), text: $("prompt-text").value.trim(), vocabulary: [...vocabularyField.tags], vocabularyOnly: $("prompt-vocabulary-only").checked };
   const problem = promptProblem(prompts, prompt, editingPrompt);
   if (problem) return showError("prompt-error", problem);
-  if (editingPrompt >= 0) prompts[editingPrompt] = prompt;
+  const edited = editingPrompt;
+  if (edited >= 0) prompts[edited] = prompt;
   else prompts.push(prompt);
   resetPrompt();
   setTagging({ prompts });
+  if (edited >= 0) $(`prompt-edit-${edited}`)?.focus(); // the list was drawn again: its Edit button is a new one
 });
-$("prompt-cancel").onclick = () => {
+
+/** Opens the prompt dialog: for the prompt at `i`, or a new one when it's -1. */
+function openPrompt(i) {
   resetPrompt();
-  render();
-};
-
-// --- DriveThruRPG: Check, Quick sync and Full sync (actions; the settings are in Settings → Integrations) ----------
-
-const drpgOn = () => {
-  const d = store.data.drivethrurpg;
-  return !!d?.on && store.folders.some((f) => f.id === d.folder);
-};
-const drpgRun = syncRunner(() => renderDrpg());
-
-function renderDrpg() {
-  $("drpg-section").hidden = !drpgOn();
-  for (const b of document.querySelectorAll("#drpg-section [data-mode]")) b.disabled = !!drpgRun.progress || !!store.scanning;
-  $("drpg-status").textContent = drpgRun.progress ? syncText(drpgRun.progress) : "";
-  $("drpg-cancel").hidden = !drpgRun.progress;
-  $("drpg-cancel").disabled = drpgRun.cancelled;
+  const p = tagging().prompts[i];
+  if (p) {
+    editingPrompt = i;
+    $("prompt-name").value = p.name;
+    $("prompt-text").value = p.text;
+    vocabularyField.reset(p.vocabulary, tagsInUse());
+    $("prompt-vocabulary-only").checked = p.vocabularyOnly;
+  }
+  $("prompt-title").textContent = p ? "Edit prompt" : "Add prompt";
+  $("prompt-dialog").showModal();
+  $("prompt-name").focus();
 }
-
-/** Runs a check or sync and shows its report here; a sync that brought files scans. It stops if Settings closes. */
-async function runSync(mode) {
-  if (drpgRun.progress || !drpgOn()) return;
-  showError("drpg-error", null);
-  $("drpg-report").hidden = true;
-  const report = await drpgRun.start(store.data.drivethrurpg.folder, mode, (e) => showError("drpg-error", e));
-  if (!report) return;
-  $("drpg-report").replaceChildren(...reportParts(report));
-  $("drpg-report").hidden = false;
-  if (!report.check && report.new.length + report.updated.length) await scan().catch((e) => showError("drpg-error", e));
-  render();
-}
-
-for (const b of document.querySelectorAll("#drpg-section [data-mode]")) b.onclick = () => runSync(b.dataset.mode);
-$("drpg-cancel").onclick = () => drpgRun.cancel();
-
-/** DriveThruRPG may have been switched on or off in Integrations (and saved) while this panel stayed open. */
-async function refreshDrpg() {
-  const saved = await call("storage.get").catch(() => null);
-  if (saved && typeof saved === "object") store.data.drivethrurpg = saved.drivethrurpg;
-  renderDrpg();
-}
+$("prompt-add").onclick = () => openPrompt(-1);
+$("prompt-cancel").onclick = () => resetPrompt();
+$("prompt-dialog").addEventListener("close", () => resetPrompt()); // Escape too
 
 function renderFolders() {
   const live = store.books.filter((b) => !b.trashed);
@@ -249,7 +218,7 @@ function renderFolders() {
   $("no-folders").hidden = any;
   $("scan").hidden = !any;
   $("add-folder").disabled = !!store.scanning;
-  $("scan").disabled = !!store.scanning || !!drpgRun.progress || hasChanges(); // scanning waits for Save
+  $("scan").disabled = !!store.scanning || hasChanges(); // scanning waits for Save
   const s = store.scanning;
   $("found").textContent = s ? (s.total === null ? "Scanning…" : `Making covers ${count.format(s.done)} of ${count.format(s.total)}…`) : any ? `${plural(store.books.length, "PDF")} found` : "";
 }
@@ -372,15 +341,14 @@ $("cache-limit").onchange = (e) => {
 };
 $("cache-clear").onclick = () => cacheAction(clearCache, "Cleared.");
 
-// The panel's frame is as tall as its content.
-// It's 0 while its section is hidden: shown again, the DriveThruRPG part is read again too.
-let lastHeight = 0;
-new ResizeObserver(() => {
-  const height = Math.ceil($("panel").getBoundingClientRect().height);
-  if (height > 0 && lastHeight === 0 && !store.loadFailed) refreshDrpg();
-  lastHeight = height;
-  if (height > 0) call("ui.setHeight", height + 4).catch(() => {});
-}).observe($("panel"));
+// The panel's frame is as tall as its content (0 while its section is hidden), and tall enough for an open dialog.
+const fitFrame = new ResizeObserver(() => {
+  const panel = $("panel").getBoundingClientRect().height;
+  const dialog = $("prompt-dialog").open ? $("prompt-dialog").getBoundingClientRect().height + 32 : 0;
+  if (panel > 0) call("ui.setHeight", Math.ceil(Math.max(panel, dialog)) + 4).catch(() => {});
+});
+fitFrame.observe($("panel"));
+fitFrame.observe($("prompt-dialog"));
 
 useTheme();
 busy(async () => {
@@ -389,8 +357,29 @@ busy(async () => {
   render();
   await cacheAction(trim);
 });
-// Kolly AI's settings show only when Kolly is there.
+// Kolly AI's settings get their own tab, only when Kolly is there.
+const tabs = [
+  [$("tab-general"), $("general")],
+  [$("tab-ai"), $("ai-section")],
+];
+function showTab(at) {
+  tabs.forEach(([tab, panel], i) => {
+    tab.setAttribute("aria-selected", String(i === at));
+    tab.tabIndex = i === at ? 0 : -1;
+    panel.hidden = i !== at;
+  });
+}
+tabs.forEach(([tab], i) => tab.addEventListener("click", () => showTab(i)));
+// Left/Right (and Home/End) move between the tabs, as the app's own tabs do.
+$("tabs").addEventListener("keydown", (event) => {
+  const at = tabs.findIndex(([tab]) => tab.tabIndex === 0);
+  const to = { ArrowRight: (at + 1) % tabs.length, ArrowLeft: (at - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
+  if (to === undefined) return;
+  event.preventDefault();
+  showTab(to);
+  tabs[to][0].focus();
+});
 call("addons.request", "kolly-ai", { type: "status" }).then(
-  () => ($("ai-section").hidden = false),
+  () => ($("tabs").hidden = false),
   () => {},
 );

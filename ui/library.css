@@ -43,6 +43,7 @@
   --text-sm: 0.875rem;
   --text-md: 1rem;
   --text-lg: 1.125rem;
+  --weight-medium: 400;
   --weight-semibold: 700;
   --leading-tight: 1.2;
   --leading-normal: 1.5;
@@ -1343,6 +1344,17 @@ textarea {
   color: var(--color-text);
 }
 
+/* In Settings the frame grows to the dialog's full height (settings.js), so it isn't capped at the frame's. */
+#prompt-dialog {
+  max-height: none;
+  box-shadow: var(--shadow-pop);
+}
+
+/* Its backdrop could only dim the addon's frame, a dark box in Settings: none. */
+#prompt-dialog::backdrop {
+  background: none;
+}
+
 .pdf-dialog::backdrop {
   background: var(--color-backdrop);
 }
@@ -1368,6 +1380,56 @@ textarea {
 .field > label,
 legend {
   font-weight: var(--weight-semibold);
+}
+
+/* A field's label with a (i) beside it; the (i) shows its tooltip on hover or keyboard focus. */
+.label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.hint {
+  position: relative;
+  display: inline-flex;
+}
+
+.hint-btn {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: help;
+}
+
+.hint-btn svg.i {
+  width: calc(var(--icon-size) * 0.8);
+  height: calc(var(--icon-size) * 0.8);
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  width: max-content;
+  max-width: 20rem;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: normal;
+  visibility: hidden;
+}
+
+.hint:hover .tooltip,
+.hint-btn:focus-visible + .tooltip {
+  visibility: visible;
 }
 
 .file {
@@ -1677,6 +1739,39 @@ html:has(.preview-page),
   padding: 2px;
 }
 
+.settings-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* The settings' tabs, in the look of the app's Integrations tabs. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.tabs button {
+  padding: var(--space-1) var(--space-4);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.tabs button[aria-selected="true"] {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
 .settings section,
 .settings .accordion,
 .settings .confirm {
@@ -1796,6 +1891,15 @@ html:has(.preview-page),
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+/* A titled group whose heading sits close to its fields. */
+.settings section.compact {
+  gap: var(--space-1);
+}
+
+.settings section.compact .subheading {
+  margin: 0;
 }
 
 .settings-group .row input {

@@ -8,14 +8,14 @@
 import { addTag, suggest } from "./tags.js";
 import { ICONS, el, icon } from "./store.js";
 
-export function tagInput({ id, suggestions, onenter }) {
+export function tagInput({ id, suggestions, onenter, placeholder = "Add a tag" }) {
   let tags = [];
   let all = suggestions;
   let open = false;
   let highlighted = -1;
   let matches = [];
 
-  const input = el("input", { id, type: "text", placeholder: "Add a tag", autocomplete: "off" });
+  const input = el("input", { id, type: "text", placeholder, autocomplete: "off" });
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-autocomplete", "list");
   input.setAttribute("aria-controls", `${id}-list`);

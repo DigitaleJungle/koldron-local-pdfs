@@ -3,7 +3,7 @@ import { applied, conformTags, pagesNote, prompt, promptProblem, readAnswer, sug
 
 const TAGS = { tags: true, name: false, short: false, description: false };
 const ALL = { tags: true, name: true, short: true, description: true };
-const ask = (o) => prompt({ fileName: "x.pdf", vocabulary: [], onlyVocabulary: false, tagLanguage: "auto", maxTags: 5, note: "", want: TAGS, extra: "", ...o });
+const ask = (o) => prompt({ fileName: "x.pdf", vocabulary: [], onlyVocabulary: false, maxTags: 5, note: "", want: TAGS, extra: "", ...o });
 
 describe("Kolly AI's prompt", () => {
   it("asks for tags only as a JSON array in the file's language", () => {
@@ -17,8 +17,7 @@ describe("Kolly AI's prompt", () => {
 
   it("asks for more than tags as a JSON object with only the keys wanted, the user's instructions before the format", () => {
     const want = { tags: false, name: true, short: true, description: false };
-    const p = ask({ tagLanguage: "fr", note: "Text from the PDF:\n<<<\nhi\n>>>\n", want, extra: "  Mention the level range. " });
-    expect(p).toContain("All descriptions must be in French.");
+    const p = ask({ note: "Text from the PDF:\n<<<\nhi\n>>>\n", want, extra: "  Mention the level range. " });
     expect(p).toContain('"name" (string), "short_description" (string).');
     expect(p).not.toContain('"tags" (array');
     expect(p).toContain("the filename and the provided content");
@@ -26,7 +25,7 @@ describe("Kolly AI's prompt", () => {
   });
 
   it("asks for a vocabulary's tags, strictly when only those may be used, and for a single tag", () => {
-    const p = ask({ vocabulary: ["Maps", "Lore"], tagLanguage: "en", maxTags: 1 });
+    const p = ask({ vocabulary: ["Maps", "Lore"], maxTags: 1 });
     expect(p).toContain("Preferred tag list: [Maps, Lore]");
     expect(p).toContain("exactly 1 tag");
     const strict = ask({ vocabulary: ["Maps", "Lore"], onlyVocabulary: true, maxTags: 3 });
@@ -101,9 +100,14 @@ describe("applying a result", () => {
 
 describe("tagging settings", () => {
   it("puts back the defaults for what's missing or out of range", () => {
-    expect(taggingOf({})).toEqual({ tagLanguage: "auto", skipWithTags: 5, maxTags: 5, vocabularyOnly: false, method: "filename", prompts: [] });
-    const t = taggingOf({ tagging: { tagLanguage: "xx", maxTags: 50, method: "pages", prompts: [{ name: "A", text: "B", vocabulary: ["x", "X"] }, { name: 1 }] } });
-    expect(t).toMatchObject({ tagLanguage: "auto", maxTags: 5, method: "pages", prompts: [{ name: "A", text: "B", vocabulary: ["x"] }] });
+    expect(taggingOf({})).toEqual({ skipWithTags: 5, maxTags: 5, method: "filename", prompts: [] });
+    const t = taggingOf({ tagging: { tagLanguage: "fr", maxTags: 50, method: "pages", prompts: [{ name: "A", text: "B", vocabulary: ["x", "X"] }, { name: 1 }] } });
+    expect(t).toMatchObject({ maxTags: 5, method: "pages", prompts: [{ name: "A", text: "B", vocabulary: ["x"], vocabularyOnly: false }] });
+    expect(t).not.toHaveProperty("tagLanguage"); // a removed setting, dropped from older saved data
+    // Older data kept one "only the vocabulary" for every prompt: each prompt without its own takes it.
+    const old = taggingOf({ tagging: { vocabularyOnly: true, prompts: [{ name: "A", text: "B" }, { name: "C", text: "D", vocabularyOnly: false }] } });
+    expect(old.prompts.map((p) => p.vocabularyOnly)).toEqual([true, false]);
+    expect(old).not.toHaveProperty("vocabularyOnly");
   });
 
   it("needs a prompt's name and text, and a unique name", () => {

@@ -1,10 +1,10 @@
 // Settings → Integrations: DriveThruRPG for Local PDF's. Switched on, it keeps a sync folder (one of Local PDF's
 // folders) in step with the DM's purchases; the key is kept in the system keychain (secrets.*). Every change here
-// waits for the Settings dialog's Save. The sync itself runs from the Local PDF's tab, which loads again when Settings
-// closes.
+// waits for the Settings dialog's Save. Check, Quick sync and Full sync run here too, with the saved settings.
 import { call, onSettings, setUnsaved, useTheme } from "./koldron.js";
-import { el, flush, load, save, store, withControlsOff } from "./store.js";
+import { el, flush, load, save, scan, store, withControlsOff } from "./store.js";
 import { KEY_SECRET, checkKey } from "./drivethrurpg.js";
+import { reportParts, syncRunner, syncText } from "./drivethrurpg-ui.js";
 
 const $ = (id) => document.getElementById(id);
 const ADD_FOLDER = "add";
@@ -53,7 +53,38 @@ function render() {
   const options = [el("option", { value: "", textContent: "Choose a folder…" }), ...folders.map((f) => el("option", { value: f.id, textContent: f.name })), el("option", { value: ADD_FOLDER, textContent: "Add folder…" })];
   $("drpg-folder").replaceChildren(...options);
   $("drpg-folder").value = folders.some((f) => f.id === draft.folder) ? draft.folder : "";
+  renderSync();
 }
+
+// --- Check, Quick sync and Full sync: with the saved settings, so they wait while there are changes not saved ------
+
+const syncOn = () => saved().on && store.folders.some((f) => f.id === saved().folder);
+const drpgRun = syncRunner(() => renderSync());
+store.onProgress = () => renderSync();
+
+function renderSync() {
+  $("drpg-actions").hidden = !syncOn();
+  for (const b of document.querySelectorAll("#drpg-actions [data-mode]")) b.disabled = !!drpgRun.progress || !!store.scanning || hasChanges();
+  $("drpg-status").textContent = drpgRun.progress ? syncText(drpgRun.progress) : store.scanning ? "Scanning…" : "";
+  $("drpg-cancel").hidden = !drpgRun.progress;
+  $("drpg-cancel").disabled = drpgRun.cancelled;
+}
+
+/** Runs a check or sync and shows its report here; a sync that brought files scans. It stops if Settings closes. */
+async function runSync(mode) {
+  if (drpgRun.progress || !syncOn()) return;
+  showError(null);
+  $("drpg-report").hidden = true;
+  const report = await drpgRun.start(saved().folder, mode, showError);
+  if (!report) return;
+  $("drpg-report").replaceChildren(...reportParts(report));
+  $("drpg-report").hidden = false;
+  if (!report.check && report.new.length + report.updated.length) await scan().catch(showError);
+  renderSync();
+}
+
+for (const b of document.querySelectorAll("#drpg-actions [data-mode]")) b.onclick = () => runSync(b.dataset.mode);
+$("drpg-cancel").onclick = () => drpgRun.cancel();
 
 onSettings(async (action) => {
   if (action === "discard") {
@@ -87,7 +118,10 @@ $("drpg-autosync").onchange = () => {
   draft.autosync = $("drpg-autosync").checked;
   changed();
 };
-$("drpg-key").oninput = () => setUnsaved(hasChanges());
+$("drpg-key").oninput = () => {
+  setUnsaved(hasChanges());
+  renderSync();
+};
 $("drpg-key-replace").onclick = () => {
   replacingKey = true;
   render();

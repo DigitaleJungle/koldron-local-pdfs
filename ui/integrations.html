@@ -10,14 +10,19 @@
   <body>
     <div id="panel" class="settings">
       <label class="check"><input type="checkbox" id="drpg-on" /> Activate DriveThruRPG</label>
-      <p class="muted">Keeps a folder in step with your own DriveThruRPG purchases (PDFs only), filed as the DriveThruRPG app files them, and shows them in Local PDF's. DriveThruRPG doesn't document this connection, so it may stop working.</p>
       <div id="drpg-setup" class="settings-group" hidden>
         <div class="field">
-          <label for="drpg-key">Application key</label>
+          <span class="label-row">
+            <label for="drpg-key">Application key</label>
+            <span class="hint">
+              <button type="button" class="hint-btn" aria-label="About the application key" aria-describedby="drpg-key-hint"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0M12 9h.01M11 12h1v4h1" /></svg></button>
+              <span id="drpg-key-hint" class="tooltip" role="tooltip">Make one on drivethrurpg.com under Account → Library App Keys. It's checked with DriveThruRPG when you save.</span>
+            </span>
+          </span>
           <div id="drpg-key-saved" class="row" hidden>
-            <span>Saved in the system keychain</span>
             <button type="button" id="drpg-key-replace" class="btn small">Replace</button>
             <button type="button" id="drpg-key-remove" class="btn small">Remove</button>
+            <span class="muted">Saved in the system keychain</span>
           </div>
           <div id="drpg-key-removed" class="row" hidden>
             <span>Removed when you save</span>
@@ -27,13 +32,20 @@
             <input id="drpg-key" type="password" autocomplete="off" spellcheck="false" />
             <button type="button" id="drpg-key-cancel" class="btn small" hidden>Cancel</button>
           </div>
-          <span class="muted">Make one on drivethrurpg.com under Account → Library App Keys. It's checked with DriveThruRPG when you save.</span>
         </div>
         <label class="field"><span>Sync folder</span> <select id="drpg-folder"></select></label>
         <label class="check"><input type="checkbox" id="drpg-autosync" /> Autosync on scan</label>
-        <p class="muted">With Autosync on scan, Scan folders downloads the latest files from DriveThruRPG first (a quick sync). Check, Quick sync and Full sync are in Settings → Library.</p>
+      </div>
+      <!-- Shown when DriveThruRPG is on with a sync folder, as saved. -->
+      <div id="drpg-actions" class="row" hidden>
+        <button type="button" class="btn small" data-mode="check">Check</button>
+        <button type="button" class="btn small" data-mode="quick">Quick sync</button>
+        <button type="button" class="btn small" data-mode="full">Full sync</button>
+        <span id="drpg-status" class="muted" role="status"></span>
+        <button type="button" id="drpg-cancel" class="btn small" hidden>Cancel</button>
       </div>
       <p id="drpg-error" class="error" role="alert" hidden></p>
+      <div id="drpg-report" hidden></div>
     </div>
   </body>
 </html>

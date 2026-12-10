@@ -141,8 +141,9 @@ function buildOptions() {
     const text = remembered.extra.trim();
     if (!name || !text) return;
     const same = (p) => p.name.toLowerCase() === name.toLowerCase();
-    // The instructions only: a prompt it updates keeps its vocabulary (edited in Settings → Library).
-    const next = { name, text, vocabulary: tagging.prompts.find(same)?.vocabulary ?? [] };
+    // The instructions only: a prompt it updates keeps its vocabulary and its setting (edited in Settings → Library).
+    const old = tagging.prompts.find(same);
+    const next = { name, text, vocabulary: old?.vocabulary ?? [], vocabularyOnly: old?.vocabularyOnly ?? false };
     const saved = taggingOf(store.data);
     const prompts = saved.prompts.some(same) ? saved.prompts.map((p) => (same(p) ? next : p)) : [...saved.prompts, next];
     tagging = { ...saved, prompts };
@@ -230,7 +231,7 @@ function renderOptionsState() {
   const notes = [choice === "own" ? "Instructions" : "", f.tags && vocabulary.length ? `Vocabulary (${count.format(vocabulary.length)})` : ""].filter(Boolean);
   o.summary.textContent = `Advanced${notes.length ? ` · ${notes.join(" · ")}` : ""}`;
   o.vocabularyBox.hidden = !f.tags;
-  o.onlyNote.hidden = !(tagging.vocabularyOnly && vocabulary.length);
+  o.onlyNote.hidden = !(chosenPrompt()?.vocabularyOnly && vocabulary.length);
   o.replaces.hidden = !(f.name || f.short || f.description);
   const n = toDo().length;
   const skipped = books().length - n;
@@ -432,7 +433,7 @@ async function start() {
   buildRun();
   r.stop.focus();
   timer = setInterval(() => run === mine && phase === "running" && rows.forEach((x) => x.status === "working" && x.render()), 1000);
-  const settings = { fill: { ...fill() }, method, vocabulary: [...vocabulary], extra: remembered.extra, applyNow: remembered.applyNow, tagging, inUse: allTags };
+  const settings = { fill: { ...fill() }, method, vocabulary: [...vocabulary], onlyVocabulary: !!chosenPrompt()?.vocabularyOnly, extra: remembered.extra, applyNow: remembered.applyNow, tagging, inUse: allTags };
   // The Gemini free tier takes one PDF at a time; the others a few at once.
   const together = provider === "gemini_free" ? 1 : 4;
   let next = 0;
@@ -470,12 +471,11 @@ async function doOne(row, s, mine) {
   if (run !== mine) return;
   row.stage = { step: "asking" };
   row.render();
-  const onlyVocabulary = s.tagging.vocabularyOnly && s.vocabulary.length > 0;
+  const onlyVocabulary = s.onlyVocabulary && s.vocabulary.length > 0;
   const text = prompt({
     fileName: book.path.split("/").pop(),
     vocabulary: s.vocabulary,
     onlyVocabulary,
-    tagLanguage: s.tagging.tagLanguage,
     maxTags: s.tagging.maxTags,
     note: content.note,
     want,

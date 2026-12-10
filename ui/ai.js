@@ -10,22 +10,9 @@ export const METHOD_NAMES = {
   pages: "Filename + all pages (images)",
   pdf: "Filename + PDF file",
 };
-export const LANGUAGES = {
-  auto: "Auto (the file name's language)",
-  en: "English",
-  vi: "Vietnamese (Tiếng Việt)",
-  zh: "Chinese (中文)",
-  ja: "Japanese (日本語)",
-  ko: "Korean (한국어)",
-  es: "Spanish (Español)",
-  fr: "French (Français)",
-  de: "German (Deutsch)",
-  id: "Indonesian (Bahasa)",
-};
-const LANGUAGE_IN_PROMPT = { en: "English", vi: "Vietnamese", zh: "Chinese (Simplified)", ja: "Japanese", ko: "Korean", es: "Spanish", fr: "French", de: "German", id: "Indonesian" };
-
-/** Settings → Library's Tagging, kept in the saved data as `tagging`; prompts are `{ name, text, vocabulary }`. */
-export const TAGGING = { tagLanguage: "auto", skipWithTags: 5, maxTags: 5, vocabularyOnly: false, method: "filename", prompts: [] };
+/** Settings → Library's Tagging, kept in the saved data as `tagging`; prompts are `{ name, text, vocabulary, vocabularyOnly }`
+ *  (vocabularyOnly: only the vocabulary's tags are accepted). */
+export const TAGGING = { skipWithTags: 5, maxTags: 5, method: "filename", prompts: [] };
 
 const whole = (n, min, max, fallback) => (Number.isInteger(n) && n >= min && n <= max ? n : fallback);
 
@@ -33,15 +20,13 @@ const whole = (n, min, max, fallback) => (Number.isInteger(n) && n >= min && n <
 export function taggingOf(data) {
   const t = data?.tagging && typeof data.tagging === "object" ? data.tagging : {};
   return {
-    tagLanguage: t.tagLanguage in LANGUAGES ? t.tagLanguage : TAGGING.tagLanguage,
     skipWithTags: whole(t.skipWithTags, 1, 100, TAGGING.skipWithTags),
     maxTags: whole(t.maxTags, 1, 20, TAGGING.maxTags),
-    vocabularyOnly: t.vocabularyOnly === true,
     method: METHODS.includes(t.method) ? t.method : TAGGING.method,
     prompts: Array.isArray(t.prompts)
       ? t.prompts
           .filter((p) => p && typeof p.name === "string" && typeof p.text === "string")
-          .map((p) => ({ name: p.name, text: p.text, vocabulary: Array.isArray(p.vocabulary) ? cleanTags(p.vocabulary) : [] }))
+          .map((p) => ({ name: p.name, text: p.text, vocabulary: Array.isArray(p.vocabulary) ? cleanTags(p.vocabulary) : [], vocabularyOnly: typeof p.vocabularyOnly === "boolean" ? p.vocabularyOnly : t.vocabularyOnly === true }))
       : [],
   };
 }
@@ -82,10 +67,7 @@ export function pagesNote(sent, total) {
 
 /** The prompt for one PDF, as pdf-tag-simple's: what to fill in, the rules, the user's extra instructions, and the
  *  answer's format (a JSON array of tags, or a JSON object when there's more than tags). */
-export function prompt({ fileName, vocabulary, onlyVocabulary, tagLanguage, maxTags, note, want, extra }) {
-  const subject = want.tags && anyText(want) ? "All tags and descriptions" : anyText(want) ? "All descriptions" : "All tags";
-  const language = LANGUAGE_IN_PROMPT[tagLanguage];
-  const languageRule = language ? `${subject} must be in ${language}.` : "Use the same language as the filename.";
+export function prompt({ fileName, vocabulary, onlyVocabulary, maxTags, note, want, extra }) {
 
   const tasks = [];
   const rules = [];
@@ -135,7 +117,7 @@ export function prompt({ fileName, vocabulary, onlyVocabulary, tagLanguage, maxT
   // The user's instructions come before the answer's format, so they can't undo it.
   const extraText = extra.trim() ? `Additional instructions from the user (follow them, but keep the response format below):\n${extra.trim()}\n` : "";
   const role = anyText(want) ? "You are a librarian cataloguing PDF documents for a tabletop game master." : "You are a librarian tagging PDF documents for a tabletop game master.";
-  return `${role} Given the filename: "${fileName}"\n${note}${tasks.join("\n")}\nLanguage rule: ${languageRule}\nRules:\n${rules.join("\n")}\n${extraText}${output}`;
+  return `${role} Given the filename: "${fileName}"\n${note}${tasks.join("\n")}\nLanguage rule: Use the same language as the filename.\nRules:\n${rules.join("\n")}\n${extraText}${output}`;
 }
 
 // --- The answer --------------------------------------------------------------------------------------------------
