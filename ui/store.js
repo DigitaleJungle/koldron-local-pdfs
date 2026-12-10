@@ -294,6 +294,7 @@ export function icon(path, filled = false) {
 /** Tabler Icons (MIT) outlines. */
 export const ICONS = {
   x: "M18 6l-12 12M6 6l12 12",
+  pencil: "M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4M13.5 6.5l4 4",
   chevronDown: "M6 9l6 6l6 -6",
   home: "M5 12h-2l9 -9l9 9h-2M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6",
   folder: "M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2",

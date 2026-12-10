@@ -2,7 +2,7 @@
 // pressed, or beside the reader for the open PDF (its Details button). Resizable at its left edge (arrow keys there,
 // double-click resets; remembered); ‹ › step through the grid's order; a sideways swipe does the same; switching PDFs
 // fades; ✕ or Escape closes it.
-import { closePanel, go, openEditDialog, panelState, showInPanel, swipePanel, toggleStar } from "./library.js";
+import { aiFor, closePanel, go, openEditDialog, panelState, showInPanel, swipePanel, toggleStar } from "./library.js";
 import { details } from "./details.js";
 import { startCreating } from "./capture.js";
 import { reduceMotion, swipe } from "./reader.js";
@@ -17,8 +17,12 @@ const STEP = 20;
 
 let shownKey = null;
 let shownBook = null;
+/** Whether the shown details have Kolly AI: Kolly answers after the panel may already show (a PDF opened from the
+ *  start screen). */
+let shownAi = false;
 
 $("panel-close").append(icon(ICONS.x));
+$("panel-edit").append(icon(ICONS.pencil));
 $("panel-close").onclick = () => closePanel();
 
 /** Shows the panel for what panelState() says, fading from one PDF to another. */
@@ -37,9 +41,12 @@ export function renderPanel() {
   $("panel-prev").onclick = () => state.prev && showInPanel(state.prev.key);
   $("panel-next").onclick = () => state.next && showInPanel(state.next.key);
   const b = state.book;
+  $("panel-edit").onclick = () => openEditDialog(b);
+  $("panel-edit").setAttribute("aria-label", `Edit details of ${b.name}`);
   const same = shownKey === b.key;
   const old = [...stack.children];
-  if (same && JSON.stringify(shownBook) === JSON.stringify(b) && old.length) return; // nothing changed
+  const ai = aiFor(b);
+  if (same && JSON.stringify(shownBook) === JSON.stringify(b) && !!ai === shownAi && old.length) return; // nothing changed
   // Built only when shown: it reads the PDF's page count.
   // Create reads the PDF in the reader, with Koldron's homebrew form beside it in this panel's place.
   const homebrew = (kind) => {
@@ -47,10 +54,11 @@ export function renderPanel() {
     if (!state.inReader) go({ pdf: b.key });
     startCreating(kind);
   };
-  const body = details(b, { onStar: () => toggleStar(b.key), onRead: state.inReader ? null : () => go({ pdf: b.key }), onEdit: () => openEditDialog(b), onHomebrew: b.offline ? null : homebrew });
+  const body = details(b, { onStar: () => toggleStar(b.key), onRead: state.inReader ? null : () => go({ pdf: b.key }), onHomebrew: b.offline ? null : homebrew, onAi: ai });
   const keepScroll = same ? old.at(-1)?.scrollTop : 0;
   shownKey = b.key;
   shownBook = b;
+  shownAi = !!ai;
   if (same || !old.length || reduceMotion()) {
     stack.replaceChildren(body);
     body.scrollTop = keepScroll ?? 0;

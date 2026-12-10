@@ -218,6 +218,7 @@ select:disabled {
 
 input[type="search"],
 input[type="text"],
+input[type="number"],
 input[type="password"],
 input[type="date"],
 select,
@@ -1023,9 +1024,13 @@ textarea {
 }
 
 .head .label {
-  flex: 1;
   font-size: var(--text-md);
   font-weight: var(--weight-semibold);
+}
+
+/* The pencil sits by the title; ‹ › and ✕ at the right. */
+.head .edit {
+  margin-right: auto;
 }
 
 .head .btn {
@@ -1101,6 +1106,35 @@ textarea {
   width: 100%;
 }
 
+/* The cover with its buttons under it: Read as wide as the cover, the others two to a row. Until the cover shows (or
+   when it can't), the full width. The buttons never widen it. */
+.lead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 100%;
+}
+
+.lead.fit {
+  align-self: center;
+  width: fit-content;
+}
+
+.lead .actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  contain: inline-size;
+}
+
+.lead .actions .btn {
+  min-width: 0;
+  white-space: normal;
+}
+
+.lead .read {
+  grid-column: 1 / -1;
+}
+
 .panel .name {
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
@@ -1140,6 +1174,20 @@ textarea {
 
 .path {
   overflow-wrap: anywhere;
+}
+
+.reveal {
+  padding: 0;
+  text-align: start;
+  border: none;
+  background: none;
+  color: var(--color-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.reveal:hover {
+  text-decoration: underline;
 }
 
 /* --- Reader ------------------------------------------------------------------------------------------------------- */
@@ -1761,4 +1809,147 @@ html:has(.preview-page),
 
 .settings .limit select {
   min-height: var(--control-height-sm);
+}
+
+/* --- AI auto (with the Kolly addon) ------------------------------------------------------------------------------- */
+
+.ai-dialog {
+  max-height: calc(100vh - 2 * var(--space-6));
+}
+
+.ai-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ai-layout .check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ai-layout .fill {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
+.ai-layout .fill legend {
+  width: 100%;
+}
+
+/* Method and saved prompt side by side, wrapping in a narrow window. */
+.ai-layout .choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+}
+
+.ai-layout .choices .field {
+  flex: 1 1 calc(5 * var(--control-height));
+}
+
+.ai-layout .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ai-layout .row input {
+  flex: 1;
+}
+
+.advanced summary {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-left: var(--space-4);
+  border-left: calc(2 * var(--border-width)) solid var(--color-border);
+}
+
+.advanced-body .btn.small {
+  align-self: flex-start;
+}
+
+.ai-layout .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.ai-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.ai-progress progress {
+  flex: 1;
+  accent-color: var(--color-accent);
+}
+
+.ai-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: var(--settings-list-height);
+  overflow-y: auto;
+}
+
+.ai-results li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.ai-results li.applied {
+  background: var(--color-surface-sunken);
+}
+
+.ai-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ai-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-results .ok {
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.ai-suggestion {
+  gap: var(--space-2);
+}
+
+.ai-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ai-failed input {
+  width: calc(5 * var(--control-height));
 }

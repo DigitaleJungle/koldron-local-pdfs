@@ -12,6 +12,7 @@ import { renderPanel } from "./panel.js";
 import { ICONS, el, icon, load, modifier, modifierName, plural, publishSearch, save, saveDetails, scan, setBookmark, setTrashed, setView, store, tagMany, typing, update, view } from "./store.js";
 import { cover } from "./pdf.js";
 import { syncRunner, syncText } from "./drivethrurpg-ui.js";
+import { kollyStatus, openAiDialog } from "./aidialog.js";
 
 const $ = (id) => document.getElementById(id);
 const count = new Intl.NumberFormat();
@@ -193,6 +194,7 @@ function renderToolbar(list = shown()) {
   $("scan").disabled = !!s || !!drpgRun.progress;
   $("drpg-cancel").hidden = !drpgRun.progress;
   $("drpg-cancel").disabled = drpgRun.cancelled;
+  $("ai-auto").hidden = !aiReady;
   renderContinue();
   renderPill(list);
 }
@@ -514,6 +516,33 @@ export function swipePanel(to) {
   if (next) showInPanel(next.key);
 }
 
+// --- Kolly AI -------------------------------------------------------------------------------
+
+/** Kolly is installed and set up (asked when the tab loads, and again when Settings closes); otherwise nothing about AI
+ *  shows. */
+let aiReady = false;
+
+function openAi(scopes, scope) {
+  openAiDialog({ scopes, scope, tags: allTags(), changed: refresh });
+}
+
+/** The toolbar's Kolly AI: the selection when there is one, else the PDFs shown; or the current folder. */
+$("ai-auto").onclick = () => {
+  const list = shown();
+  const chosen = selectedBooks();
+  const f = folder();
+  const scopes = [{ id: "shown", label: `Shown in the grid (${count.format(list.length)})`, books: list }];
+  if (f) {
+    const inFolder = inLibrary().filter((b) => b.folder === f);
+    scopes.push({ id: "folder", label: `Current folder (${count.format(inFolder.length)})`, books: inFolder });
+  }
+  if (chosen.length) scopes.push({ id: "selected", label: `Selected (${count.format(chosen.length)})`, books: chosen });
+  openAi(scopes, chosen.length ? "selected" : "shown");
+};
+
+/** The details panel's Kolly AI for one PDF, or null while Kolly isn't ready. */
+export const aiFor = (b) => (aiReady ? () => openAi([{ id: "one", label: b.name, books: [b] }], "one") : null);
+
 // --- Edit details -------------------------------------------------------------------------------------------------
 
 const editTags = tagInput({ id: "edit-tags", suggestions: [], onenter: () => $("edit-form").requestSubmit() });
@@ -783,6 +812,13 @@ async function init() {
   $("loading").hidden = true;
   $("toolbar").hidden = false;
   refresh();
+  kollyStatus().then(
+    (s) => {
+      aiReady = s?.ready === true;
+      if (aiReady) refresh();
+    },
+    () => {}, // no Kolly: no Kolly AI
+  );
   // Global search finds the PDFs as they are now; not after a failed read, which would take them all out of it.
   if (!store.loadFailed && store.folders.length) publishSearch();
   // Folders added in Settings are scanned once their adding is saved, here, when the tab next loads.

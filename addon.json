@@ -2,9 +2,9 @@
   "api": 1,
   "id": "local-pdfs",
   "name": "Local PDF's",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "license": "MPL-2.0",
-  "permissions": ["folders:read", "folders:write", "secrets", "search", "homebrew", "net:api.drivethrurpg.com", "net:watermark.drivethrurpg.com"],
+  "permissions": ["folders:read", "folders:write", "secrets", "search", "homebrew", "net:api.drivethrurpg.com", "net:watermark.drivethrurpg.com", "addons:kolly-ai"],
   "settings": [
     { "section": "library", "entry": "ui/settings.html" },
     { "section": "integrations", "entry": "ui/integrations.html", "label": "DriveThruRPG" }

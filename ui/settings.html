@@ -39,6 +39,40 @@
         <div id="drpg-report" hidden></div>
       </section>
 
+      <!-- Shown when the Kolly addon answers: Kolly AI's settings. -->
+      <section id="ai-section" class="settings-group" aria-labelledby="ai-title" hidden>
+        <h3 id="ai-title" class="subheading">Kolly AI tagging</h3>
+        <p class="muted">How Kolly AI suggests tags, names and descriptions for your PDFs.</p>
+        <label class="field"><span>Tag language</span><select id="tag-language"></select></label>
+        <div class="row">
+          <label class="field"><span>Skip PDFs with at least this many tags</span><input id="skip-with-tags" type="number" min="1" max="100" /></label>
+          <label class="field"><span>Max tags per PDF</span><input id="max-tags" type="number" min="1" max="20" /></label>
+        </div>
+        <label class="field"><span>Local PDF method</span><select id="ai-method"></select></label>
+        <p id="ai-method-help" class="muted"></p>
+        <label class="check"><input type="checkbox" id="vocabulary-only" /> Only use tags from the vocabulary</label>
+        <p class="muted">The AI is told to pick tags from the run's vocabulary only, and any other tag it returns is dropped. A PDF that fits none of them gets no tags. Has no effect while the vocabulary is empty.</p>
+
+        <h4 class="subheading">AI prompts</h4>
+        <p class="muted">Instructions you can pick when running Kolly AI, each with its own tag vocabulary.</p>
+        <p id="no-prompts" class="muted">No saved prompts yet.</p>
+        <ul id="prompts" class="settings-list"></ul>
+        <form id="prompt-form" class="settings-group">
+          <label class="field"><span>Name</span><input id="prompt-name" type="text" autocomplete="off" /></label>
+          <label class="field"><span>Instructions</span><textarea id="prompt-text" rows="3"></textarea></label>
+          <div class="field">
+            <label for="prompt-vocabulary">Tag vocabulary</label>
+            <div id="prompt-vocabulary-slot"></div>
+            <span class="muted">Preferred tags for runs with this prompt, used when they fit. Leave it empty for free tagging.</span>
+          </div>
+          <div class="row">
+            <button type="submit" id="prompt-submit" class="btn small">Add prompt</button>
+            <button type="button" id="prompt-cancel" class="btn small" hidden>Cancel</button>
+            <span id="prompt-error" class="error" role="alert" hidden></span>
+          </div>
+        </form>
+      </section>
+
       <!-- Folded by default; the list scrolls in its own box. -->
       <details class="accordion">
         <summary><h3 id="trash-title" class="subheading"></h3></summary>

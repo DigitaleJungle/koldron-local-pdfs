@@ -9,6 +9,9 @@ import { baseName } from "./data.js";
 import { clearCache, setCacheLimit, trim } from "./pdf.js";
 import { DEFAULT_LIMIT_MB, LIMITS_MB } from "./pagecache.js";
 import { reportParts, syncRunner, syncText } from "./drivethrurpg-ui.js";
+import { LANGUAGES, METHODS, METHOD_NAMES, promptProblem, taggingOf } from "./ai.js";
+import { tagInput } from "./taginput.js";
+import { compareNames } from "./filters.js";
 
 const $ = (id) => document.getElementById(id);
 const count = new Intl.NumberFormat();
@@ -21,7 +24,9 @@ const removed = new Set();
 let limitDraft = null;
 /** Show Continue reading on the start screen: null while unchanged. */
 let startDraft = null;
-const hasChanges = () => added.length > 0 || removed.size > 0 || limitDraft !== null || startDraft !== null;
+/** Kolly AI's tagging settings and prompts: null while unchanged. */
+let taggingDraft = null;
+const hasChanges = () => added.length > 0 || removed.size > 0 || limitDraft !== null || startDraft !== null || taggingDraft !== null;
 
 function changed() {
   setUnsaved(hasChanges());
@@ -36,6 +41,7 @@ onSettings(async (action) => {
     for (const id of removed) await removeFolder(id);
     if (added.length) store.data.scanPending = true; // the tab scans the new folders when it next loads
     if (startDraft !== null) store.data.startScreen = startDraft;
+    if (taggingDraft !== null) store.data.tagging = taggingDraft;
     if (limitDraft !== null) {
       store.data.pageCacheMb = limitDraft;
       setCacheLimit(limitDraft);
@@ -48,6 +54,8 @@ onSettings(async (action) => {
   removed.clear();
   limitDraft = null;
   startDraft = null;
+  taggingDraft = null;
+  resetPrompt();
   changed();
 });
 
@@ -67,7 +75,100 @@ function render() {
   renderDrpg();
   renderTrash();
   renderImport();
+  renderTagging();
 }
+
+// --- Kolly AI (shown when the Kolly addon answers) ------------------------------------------------------------------
+
+const tagging = () => taggingDraft ?? taggingOf(store.data);
+function setTagging(changes) {
+  const next = taggingOf({ tagging: { ...tagging(), ...changes } });
+  taggingDraft = JSON.stringify(next) === JSON.stringify(taggingOf(store.data)) ? null : next;
+  changed();
+}
+
+const METHOD_HELP = {
+  filename: "Only the file name. Fastest and cheapest.",
+  text: "The text of every page (up to about 100,000 characters). Fast and cheap; can't read scanned PDFs.",
+  thumbnail: "The cover image. Needs a model that can read images.",
+  pages: "The pages as small images, the first 50 at most (cover, credits, contents, introduction). Slower and costlier than text; reads scanned PDFs.",
+  pdf: "The original PDF (at most 30 MB). Also reads scanned PDFs.",
+};
+$("tag-language").replaceChildren(...Object.entries(LANGUAGES).map(([value, label]) => el("option", { value, textContent: label })));
+$("ai-method").replaceChildren(...METHODS.map((m) => el("option", { value: m, textContent: METHOD_NAMES[m] })));
+$("tag-language").onchange = (e) => setTagging({ tagLanguage: e.target.value });
+$("ai-method").onchange = (e) => setTagging({ method: e.target.value });
+$("vocabulary-only").onchange = (e) => setTagging({ vocabularyOnly: e.target.checked });
+// Out of range goes back to what it was.
+$("skip-with-tags").onchange = (e) => setTagging({ skipWithTags: (e.target.checkValidity() && e.target.valueAsNumber) || tagging().skipWithTags });
+$("max-tags").onchange = (e) => setTagging({ maxTags: (e.target.checkValidity() && e.target.valueAsNumber) || tagging().maxTags });
+
+const vocabularyField = tagInput({ id: "prompt-vocabulary", suggestions: [] });
+$("prompt-vocabulary-slot").replaceWith(vocabularyField.element);
+/** The prompt being edited (its index), or -1 for a new one. */
+let editingPrompt = -1;
+
+function resetPrompt() {
+  editingPrompt = -1;
+  $("prompt-name").value = $("prompt-text").value = "";
+  vocabularyField.reset([], tagsInUse());
+  showError("prompt-error", null);
+}
+const tagsInUse = () => [...new Set(store.books.flatMap((b) => b.tags))].sort(compareNames);
+
+function renderTagging() {
+  const t = tagging();
+  $("tag-language").value = t.tagLanguage;
+  $("ai-method").value = t.method;
+  $("ai-method-help").textContent = METHOD_HELP[t.method];
+  $("skip-with-tags").value = String(t.skipWithTags);
+  $("max-tags").value = String(t.maxTags);
+  $("vocabulary-only").checked = t.vocabularyOnly;
+  $("no-prompts").hidden = t.prompts.length > 0;
+  $("prompts").hidden = !t.prompts.length;
+  $("prompts").replaceChildren(
+    ...t.prompts.map((p, i) => {
+      const edit = el("button", { type: "button", className: "btn small", textContent: "Edit" });
+      edit.setAttribute("aria-label", `Edit ${p.name}`);
+      edit.onclick = () => {
+        editingPrompt = i;
+        $("prompt-name").value = p.name;
+        $("prompt-text").value = p.text;
+        vocabularyField.reset(p.vocabulary, tagsInUse());
+        showError("prompt-error", null);
+        render();
+        $("prompt-name").focus();
+      };
+      const remove = el("button", { type: "button", className: "btn small", textContent: "Delete" });
+      remove.setAttribute("aria-label", `Delete ${p.name}`);
+      remove.onclick = () => {
+        if (editingPrompt === i) resetPrompt();
+        else if (editingPrompt > i) editingPrompt--;
+        setTagging({ prompts: t.prompts.filter((_, j) => j !== i) });
+      };
+      const vocabulary = p.vocabulary.length ? ` · Vocabulary: ${plural(p.vocabulary.length, "tag")}` : "";
+      return el("li", { className: "settings-folder" }, el("span", { className: "grow", textContent: `${p.name}: ${p.text}${vocabulary}` }), edit, remove);
+    }),
+  );
+  $("prompt-submit").textContent = editingPrompt >= 0 ? "Update prompt" : "Add prompt";
+  $("prompt-cancel").hidden = editingPrompt < 0;
+}
+
+$("prompt-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const prompts = [...tagging().prompts];
+  const prompt = { name: $("prompt-name").value.trim(), text: $("prompt-text").value.trim(), vocabulary: [...vocabularyField.tags] };
+  const problem = promptProblem(prompts, prompt, editingPrompt);
+  if (problem) return showError("prompt-error", problem);
+  if (editingPrompt >= 0) prompts[editingPrompt] = prompt;
+  else prompts.push(prompt);
+  resetPrompt();
+  setTagging({ prompts });
+});
+$("prompt-cancel").onclick = () => {
+  resetPrompt();
+  render();
+};
 
 // --- DriveThruRPG: Check, Quick sync and Full sync (actions; the settings are in Settings → Integrations) ----------
 
@@ -284,5 +385,12 @@ new ResizeObserver(() => {
 useTheme();
 busy(async () => {
   await load();
+  resetPrompt();
+  render();
   await cacheAction(trim);
 });
+// Kolly AI's settings show only when Kolly is there.
+call("addons.request", "kolly-ai", { type: "status" }).then(
+  () => ($("ai-section").hidden = false),
+  () => {},
+);

@@ -79,7 +79,7 @@ export async function openPdf(book) {
 }
 
 /** Draws page `number` (from 1) `width` pixels wide as a JPEG. */
-async function renderJpeg(doc, number, width, signal) {
+export async function renderJpeg(doc, number, width, signal) {
   const page = await doc.getPage(number);
   const base = page.getViewport({ scale: 1 });
   const viewport = page.getViewport({ scale: width / base.width });
@@ -172,7 +172,7 @@ let running = 0;
 const queue = [];
 
 /** The cover's JPEG bytes: stored, else drawn (at most three at once) and stored. */
-function coverBytes(book) {
+export function coverBytes(book) {
   const id = fileId(book);
   if (!drawing.has(id)) {
     const made = new Promise((resolve, reject) => {

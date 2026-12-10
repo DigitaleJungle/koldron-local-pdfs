@@ -1,0 +1,547 @@
+// Kolly AI, as Masters Companion's (pdf-tag-simple's): pick PDFs and what to fill in, run them through the Kolly addon
+// (a few at a time), check and edit the results, then apply them. A PDF's failure stays on its card; a failure for the
+// whole run (no key, a daily limit, not signed in…) stops it.
+import { call } from "./koldron.js";
+import { METHODS, METHOD_NAMES, anything, applied, prompt, suggestion, taggingOf, wanted } from "./ai.js";
+import { prepare } from "./aicontent.js";
+import { tagInput } from "./taginput.js";
+import { el, plural, save, setView, store, tagMany, update, view } from "./store.js";
+
+/** Kolly's state (`{ provider, model, ready, … }`); rejects when Kolly isn't there (not installed, or turned off). */
+export const kollyStatus = () => call("addons.request", "kolly-ai", { type: "status" });
+
+const PROVIDERS = { chatgpt: "ChatGPT", gemini: "Gemini", gemini_free: "Gemini" };
+const count = new Intl.NumberFormat();
+const FILL = { tags: "Tags", name: "Name", short: "Short description", description: "Long description" };
+
+const dialog = el("dialog", { className: "pdf-dialog ai-dialog" });
+dialog.setAttribute("aria-labelledby", "ai-title");
+document.body.append(dialog);
+
+let scopes = [];
+let retry = [];
+let scopeId = "";
+let allTags = [];
+let onChange = () => {};
+let tagging = taggingOf({});
+let remembered = {};
+let method = "filename";
+let vocabulary = [];
+let phase = "options";
+let rows = [];
+/** Each run takes the next number; Stop and closing take one too, so answers from an older run are dropped. */
+let run = 0;
+let runError = null;
+let error = null;
+let provider = "";
+let timer = null;
+
+const fill = () => remembered.fill;
+const allScopes = () => (retry.length ? [{ id: "failed", label: `Failed last time (${count.format(retry.length)})`, books: retry }, ...scopes] : scopes);
+const books = () => allScopes().find((s) => s.id === scopeId)?.books ?? [];
+const toDo = () => books().filter((b) => anything(wanted(b, fill(), tagging.skipWithTags)));
+const anyFill = () => Object.values(fill()).some(Boolean);
+const remember = () => setView("ai", remembered);
+
+/** The saved prompt the instructions are: its index, "" for none, "own" once edited away from every one. */
+function promptChoice() {
+  const extra = remembered.extra.trim();
+  if (!extra) return "";
+  const at = tagging.prompts.findIndex((p) => p.text.trim() === extra);
+  return at >= 0 ? String(at) : "own";
+}
+const chosenPrompt = () => tagging.prompts[Number(promptChoice())] ?? null;
+
+/** Opens Kolly AI for these PDFs: `scopes` `[{ id, label, books }]`, `scope` the one picked; `tags` the tags in use;
+ *  `changed()` after results are applied. */
+export function openAiDialog({ scopes: list, scope, tags, changed }) {
+  scopes = list;
+  retry = [];
+  scopeId = list.some((s) => s.id === scope) ? scope : (list[0]?.id ?? "");
+  allTags = tags;
+  onChange = changed;
+  tagging = taggingOf(store.data);
+  remembered = { fill: { tags: true, name: false, short: false, description: false }, applyNow: false, extra: "", failedTag: "AI failed", ...view("ai", {}) };
+  remembered.fill = { tags: true, name: false, short: false, description: false, ...remembered.fill };
+  method = tagging.method;
+  vocabulary = [...(chosenPrompt()?.vocabulary ?? [])];
+  phase = "options";
+  rows = [];
+  runError = error = null;
+  buildOptions();
+  dialog.showModal();
+}
+
+dialog.addEventListener("close", () => {
+  run++; // answers still on their way are dropped
+  clearInterval(timer);
+});
+
+// --- The options ---------------------------------------------------------------------------------------------------
+
+const vocabularyField = tagInput({ id: "ai-vocabulary", suggestions: [] });
+vocabularyField.element.addEventListener("tagschange", () => {
+  vocabulary = [...vocabularyField.tags];
+  renderOptionsState();
+});
+
+let o = {};
+
+function buildOptions() {
+  const scope = el("select", { id: "ai-scope" });
+  scope.onchange = () => {
+    scopeId = scope.value;
+    renderOptionsState();
+  };
+  const checks = Object.entries(FILL).map(([key, label]) => {
+    const box = el("input", { type: "checkbox", checked: fill()[key] });
+    box.onchange = () => {
+      fill()[key] = box.checked;
+      remember();
+      renderOptionsState();
+    };
+    return el("label", { className: "check" }, box, ` ${label}`);
+  });
+  const applyNow = el("input", { type: "checkbox", checked: remembered.applyNow });
+  applyNow.onchange = () => {
+    remembered.applyNow = applyNow.checked;
+    remember();
+  };
+  const methodSelect = el("select", { id: "ai-method" }, ...METHODS.map((m) => el("option", { value: m, textContent: METHOD_NAMES[m], selected: m === method })));
+  methodSelect.onchange = () => (method = methodSelect.value);
+  const promptSelect = el("select", { id: "ai-prompt" });
+  promptSelect.onchange = () => {
+    const p = tagging.prompts[Number(promptSelect.value)];
+    remembered.extra = promptSelect.value === "" ? "" : (p?.text ?? remembered.extra);
+    extra.value = remembered.extra;
+    promptName.value = p?.name ?? "";
+    vocabulary = [...(p?.vocabulary ?? [])];
+    vocabularyField.reset(vocabulary, allTags);
+    remember();
+    renderOptionsState();
+  };
+  const extra = el("textarea", { id: "ai-extra", rows: 3, value: remembered.extra, placeholder: "For example: tag the setting and the level range." });
+  extra.oninput = () => {
+    remembered.extra = extra.value;
+    promptSaved.hidden = true;
+    remember();
+    renderOptionsState();
+  };
+  const promptName = el("input", { type: "text", placeholder: "Prompt name", value: chosenPrompt()?.name ?? "" });
+  promptName.setAttribute("aria-label", "Prompt name");
+  const savePrompt = el("button", { type: "button", className: "btn small", textContent: "Save prompt" });
+  const promptSaved = el("span", { className: "muted", textContent: "Saved.", hidden: true });
+  promptSaved.setAttribute("role", "status");
+  promptName.oninput = () => {
+    promptSaved.hidden = true;
+    renderOptionsState();
+  };
+  savePrompt.onclick = () => {
+    const name = promptName.value.trim();
+    const text = remembered.extra.trim();
+    if (!name || !text) return;
+    const same = (p) => p.name.toLowerCase() === name.toLowerCase();
+    // The instructions only: a prompt it updates keeps its vocabulary (edited in Settings → Library).
+    const next = { name, text, vocabulary: tagging.prompts.find(same)?.vocabulary ?? [] };
+    const saved = taggingOf(store.data);
+    const prompts = saved.prompts.some(same) ? saved.prompts.map((p) => (same(p) ? next : p)) : [...saved.prompts, next];
+    tagging = { ...saved, prompts };
+    store.data.tagging = tagging;
+    save();
+    promptSaved.hidden = false;
+    renderOptionsState();
+  };
+  vocabularyField.reset(vocabulary, allTags);
+  const reset = el("button", { type: "button", className: "btn small", textContent: "Reset to the prompt's" });
+  reset.onclick = () => {
+    vocabulary = [...(chosenPrompt()?.vocabulary ?? [])];
+    vocabularyField.reset(vocabulary, allTags);
+    renderOptionsState();
+  };
+  const summary = el("summary");
+  const vocabularyBox = el(
+    "div",
+    { className: "field" },
+    el("label", { htmlFor: "ai-vocabulary", textContent: "Tag vocabulary for this run" }),
+    vocabularyField.element,
+    el("span", { className: "muted", textContent: "Preferred tags for this run, from the saved prompt. Changes here aren't saved. Leave it empty for free tagging." }),
+  );
+  const onlyNote = el("p", { className: "muted", textContent: "Only tags from this list are accepted (Settings → Library)." });
+  vocabularyBox.append(onlyNote, reset);
+  const replaces = el("p", { className: "muted", textContent: "Names and descriptions replace the current ones (you can edit them before applying). They're best with PDF text, pages or the PDF file." });
+  const advanced = el(
+    "details",
+    { className: "advanced" },
+    summary,
+    el(
+      "div",
+      { className: "advanced-body" },
+      el(
+        "div",
+        { className: "field" },
+        el("label", { htmlFor: "ai-extra", textContent: "Extra instructions" }),
+        extra,
+        el("span", { className: "muted", textContent: "Your last instructions are remembered. Save them under a name to pick them again; the same name updates it. Delete prompts in Settings → Library." }),
+        el("div", { className: "row" }, promptName, savePrompt, promptSaved),
+      ),
+      vocabularyBox,
+      replaces,
+    ),
+  );
+  const toDoLine = el("p", { className: "muted" });
+  toDoLine.setAttribute("role", "status");
+  const cancel = el("button", { type: "button", className: "btn", textContent: "Cancel" });
+  cancel.onclick = () => dialog.close();
+  const startButton = el("button", { type: "button", className: "btn primary", textContent: "Start" });
+  startButton.onclick = start;
+  const errorLine = el("p", { className: "error", hidden: true });
+  errorLine.setAttribute("role", "alert");
+
+  o = { scope, promptSelect, promptName, savePrompt, summary, vocabularyBox, onlyNote, replaces, toDoLine, startButton, errorLine };
+  dialog.replaceChildren(
+    el(
+      "div",
+      { className: "ai-layout" },
+      el("h2", { id: "ai-title", textContent: "Kolly AI" }),
+      el("label", { className: "field" }, el("span", { textContent: "PDFs" }), scope),
+      el("fieldset", { className: "fill" }, el("legend", { textContent: "Fill in" }), ...checks),
+      el("label", { className: "check" }, applyNow, " Apply results immediately"),
+      el("div", { className: "choices" }, el("label", { className: "field" }, el("span", { textContent: "Local PDF method" }), methodSelect), el("label", { className: "field" }, el("span", { textContent: "Saved prompt" }), promptSelect)),
+      advanced,
+      toDoLine,
+      errorLine,
+      el("div", { className: "actions" }, cancel, startButton),
+    ),
+  );
+  renderOptionsState();
+}
+
+function renderOptionsState() {
+  o.scope.replaceChildren(...allScopes().map((s) => el("option", { value: s.id, textContent: s.label, selected: s.id === scopeId })));
+  const choice = promptChoice();
+  o.promptSelect.replaceChildren(
+    el("option", { value: "", textContent: "None" }),
+    ...tagging.prompts.map((p, i) => el("option", { value: String(i), textContent: p.name })),
+    ...(choice === "own" ? [el("option", { value: "own", textContent: "Own instructions (see Advanced)" })] : []),
+  );
+  o.promptSelect.value = choice;
+  o.savePrompt.disabled = !o.promptName.value.trim() || !remembered.extra.trim();
+  const f = fill();
+  const notes = [choice === "own" ? "Instructions" : "", f.tags && vocabulary.length ? `Vocabulary (${count.format(vocabulary.length)})` : ""].filter(Boolean);
+  o.summary.textContent = `Advanced${notes.length ? ` · ${notes.join(" · ")}` : ""}`;
+  o.vocabularyBox.hidden = !f.tags;
+  o.onlyNote.hidden = !(tagging.vocabularyOnly && vocabulary.length);
+  o.replaces.hidden = !(f.name || f.short || f.description);
+  const n = toDo().length;
+  const skipped = books().length - n;
+  o.toDoLine.textContent = !anyFill() || !n ? "Nothing to do: choose what to fill in, or PDFs that need it." : `${plural(n, "PDF")} to do${skipped ? `. ${count.format(skipped)} skipped: they already have enough tags` : ""}`;
+  o.startButton.disabled = !anyFill() || !n;
+  o.errorLine.textContent = error ?? "";
+  o.errorLine.hidden = !error;
+}
+
+// --- The run ---------------------------------------------------------------------------------------------------------
+
+let r = {};
+
+function buildRun() {
+  const bar = el("progress", { max: rows.length, value: 0 });
+  const progressText = el("span");
+  progressText.setAttribute("role", "status");
+  const runErrorLine = el("p", { className: "error", hidden: true });
+  runErrorLine.setAttribute("role", "alert");
+  const list = el("ul", { className: "ai-results" }, ...rows.map((row) => row.element));
+  const doneLine = el("p", { className: "muted" });
+  doneLine.setAttribute("role", "status");
+  const failedCount = el("span", { className: "error" });
+  const retryButton = el("button", { type: "button", className: "btn small" });
+  retryButton.onclick = retryFailed;
+  const failedTag = el("input", { type: "text", value: remembered.failedTag });
+  failedTag.setAttribute("aria-label", "Tag for the failed PDFs");
+  const tagButton = el("button", { type: "button", className: "btn small", textContent: "Tag failed and close" });
+  failedTag.oninput = () => {
+    remembered.failedTag = failedTag.value;
+    remember();
+    tagButton.disabled = !failedTag.value.trim();
+  };
+  tagButton.onclick = tagFailed;
+  const failedBox = el(
+    "div",
+    { className: "ai-failed" },
+    failedCount,
+    retryButton,
+    failedTag,
+    tagButton,
+    el("span", { className: "muted", textContent: "Retry goes back to the options for the failed PDFs, to try another method. Both also apply the successful results first." }),
+  );
+  const errorLine = el("p", { className: "error", hidden: true });
+  errorLine.setAttribute("role", "alert");
+  const stop = el("button", { type: "button", className: "btn", textContent: "Stop" });
+  stop.onclick = halt;
+  const close = el("button", { type: "button", className: "btn", textContent: "Close" });
+  close.onclick = () => dialog.close();
+  const applyAllButton = el("button", { type: "button", className: "btn primary", textContent: "Apply all" });
+  applyAllButton.onclick = applyAll;
+  r = { bar, progressText, runErrorLine, doneLine, failedBox, failedCount, retryButton, failedTag, tagButton, errorLine, stop, close, applyAllButton };
+  dialog.replaceChildren(
+    el(
+      "div",
+      { className: "ai-layout" },
+      el("h2", { id: "ai-title", textContent: "Kolly AI" }),
+      el("div", { className: "ai-progress" }, bar, progressText),
+      runErrorLine,
+      list,
+      doneLine,
+      failedBox,
+      errorLine,
+      el("div", { className: "actions" }, stop, close, applyAllButton),
+    ),
+  );
+  renderRun();
+}
+
+function renderRun() {
+  const finished = rows.filter((x) => x.status !== "waiting" && x.status !== "working").length;
+  r.bar.value = finished;
+  r.progressText.textContent = `${count.format(finished)} of ${count.format(rows.length)}`;
+  r.runErrorLine.textContent = runError ?? "";
+  r.runErrorLine.hidden = !runError;
+  const done = phase === "done";
+  const failed = rows.filter((x) => x.status === "failed");
+  const pending = rows.filter((x) => x.status === "done" && !x.applied).length;
+  const saved = rows.filter((x) => x.applied).length;
+  r.doneLine.hidden = !done;
+  r.doneLine.textContent = remembered.applyNow ? `${plural(saved, "PDF")} saved as the results came in.` : pending ? "Check the results, edit them if needed, then apply." : "";
+  r.failedBox.hidden = !done || !failed.length;
+  r.failedCount.textContent = `${plural(failed.length, "PDF")} failed.`;
+  r.retryButton.textContent = `Retry failed (${count.format(failed.length)})`;
+  r.tagButton.disabled = !r.failedTag.value.trim();
+  r.errorLine.textContent = error ?? "";
+  r.errorLine.hidden = !error;
+  r.stop.hidden = done;
+  r.close.hidden = !done;
+  r.applyAllButton.hidden = !done || !pending;
+  for (const row of rows) row.render();
+}
+
+const since = (started) => {
+  const s = Math.max(0, Math.floor((Date.now() - started) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+function stepText(stage) {
+  switch (stage?.step) {
+    case "text":
+      return "Reading the PDF's text";
+    case "cover":
+      return "Reading the cover";
+    case "pages":
+      return `Rendering pages (${count.format(stage.done)} of ${count.format(stage.total)})`;
+    case "file":
+      return "Reading the PDF file";
+    case "asking":
+      return `Waiting for ${PROVIDERS[provider] ?? "the AI"}'s answer`;
+    default:
+      return "Starting";
+  }
+}
+
+let ids = 0;
+
+/** One PDF's card: its state, and its suggestions to edit once they're in. */
+function makeRow(book) {
+  const row = { book, status: "waiting", started: 0, stage: null, result: null, error: "", applied: false };
+  const state = el("span", { className: "muted" });
+  const ok = el("span", { className: "ok", textContent: "✓ Saved", hidden: true });
+  const tags = tagInput({ id: `ai-tags-${++ids}`, suggestions: allTags });
+  const name = el("input", { type: "text" });
+  const short = el("input", { type: "text" });
+  const description = el("textarea", { rows: 4 });
+  const labelled = (text, input) => el("label", { className: "field" }, el("span", { textContent: text }), input);
+  const nameField = labelled("Name", name);
+  const shortField = labelled("Short description", short);
+  const descriptionField = labelled("Long description", description);
+  const suggestionBox = el("fieldset", { className: "ai-suggestion", hidden: true }, tags.element, nameField, shortField, descriptionField);
+  row.element = el("li", {}, el("div", { className: "ai-head" }, el("span", { className: "ai-name", textContent: book.name }), ok), state, suggestionBox);
+  row.edited = () => ({ tags: tags.tags, name: name.value, short: short.value, description: description.value });
+  row.fill = (result) => {
+    tags.reset(result.tags, allTags);
+    name.value = result.name ?? "";
+    short.value = result.short ?? "";
+    description.value = result.description ?? "";
+    // Hovering shows what it replaces.
+    name.title = `Replaces: ${book.name}`;
+    short.title = book.short ? `Replaces: ${book.short}` : "";
+    description.title = book.description ? `Replaces: ${book.description}` : "";
+  };
+  row.render = () => {
+    row.element.classList.toggle("applied", row.applied);
+    ok.hidden = !row.applied;
+    const res = row.result;
+    const nothing = res && !res.tags.length && res.name === null && res.short === null && res.description === null;
+    state.className = row.status === "failed" ? "error" : "muted";
+    state.textContent = {
+      waiting: "Waiting",
+      working: `${stepText(row.stage)}… ${since(row.started)}`,
+      stopped: "Not done: stopped",
+      skipped: "Skipped: it has enough tags",
+      failed: `Failed: ${row.error}`,
+      done: nothing ? "Nothing to add: no tag from the vocabulary fits." : "",
+    }[row.status];
+    state.hidden = !state.textContent;
+    suggestionBox.hidden = row.status !== "done" || nothing;
+    suggestionBox.disabled = row.applied;
+    if (res) {
+      tags.element.hidden = !res.tags.length;
+      nameField.hidden = res.name === null;
+      shortField.hidden = res.short === null;
+      descriptionField.hidden = res.description === null;
+    }
+  };
+  return row;
+}
+
+/** Stops at once: what isn't finished is marked so, and the results so far can be applied. */
+function halt() {
+  run++;
+  for (const row of rows) if (row.status === "waiting" || row.status === "working") row.status = "stopped";
+  finish();
+}
+
+function finish() {
+  phase = "done";
+  clearInterval(timer);
+  renderRun();
+  r.close.focus();
+}
+
+async function start() {
+  error = null;
+  let kolly;
+  try {
+    kolly = await kollyStatus();
+  } catch (e) {
+    error = `Kolly didn't answer. ${e.message ?? e}`;
+    return renderOptionsState();
+  }
+  provider = kolly.provider;
+  const mine = ++run;
+  rows = toDo().map(makeRow);
+  phase = "running";
+  runError = null;
+  buildRun();
+  r.stop.focus();
+  timer = setInterval(() => run === mine && phase === "running" && rows.forEach((x) => x.status === "working" && x.render()), 1000);
+  const settings = { fill: { ...fill() }, method, vocabulary: [...vocabulary], extra: remembered.extra, applyNow: remembered.applyNow, tagging, inUse: allTags };
+  // The Gemini free tier takes one PDF at a time; the others a few at once.
+  const together = provider === "gemini_free" ? 1 : 4;
+  let next = 0;
+  const worker = async () => {
+    while (run === mine && next < rows.length) {
+      const row = rows[next++];
+      row.status = "working";
+      row.started = Date.now();
+      renderRun();
+      await doOne(row, settings, mine);
+      if (run !== mine) return;
+      if (settings.applyNow && row.status === "done") apply(row), onChange();
+      renderRun();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(together, rows.length) }, worker));
+  if (run === mine) finish();
+}
+
+/** Runs one PDF; a failure for the whole run halts it. */
+async function doOne(row, s, mine) {
+  const { book } = row;
+  const want = wanted(book, s.fill, s.tagging.skipWithTags);
+  if (!anything(want)) return void (row.status = "skipped");
+  const failed = (e) => {
+    row.status = "failed";
+    row.error = String(e?.message ?? e);
+  };
+  let content;
+  try {
+    content = await prepare(s.method, book, (stage) => ((row.stage = stage), row.render()), () => run !== mine);
+  } catch (e) {
+    return failed(e);
+  }
+  if (run !== mine) return;
+  row.stage = { step: "asking" };
+  row.render();
+  const onlyVocabulary = s.tagging.vocabularyOnly && s.vocabulary.length > 0;
+  const text = prompt({
+    fileName: book.path.split("/").pop(),
+    vocabulary: s.vocabulary,
+    onlyVocabulary,
+    tagLanguage: s.tagging.tagLanguage,
+    maxTags: s.tagging.maxTags,
+    note: content.note,
+    want,
+    extra: s.extra,
+  });
+  let answer;
+  try {
+    answer = await call("addons.request", "kolly-ai", { type: "ask", prompt: text, parts: content.parts });
+  } catch (e) {
+    answer = { error: { scope: "run", message: `Kolly didn't answer. ${e.message ?? e}` } };
+  }
+  if (run !== mine) return;
+  if (answer?.error) {
+    if (answer.error.scope !== "run") return failed(answer.error.message);
+    runError = `Kolly AI stopped. ${answer.error.message}`;
+    failed(answer.error.message);
+    return halt();
+  }
+  try {
+    row.result = suggestion(String(answer?.text ?? ""), want, { vocabulary: s.vocabulary, inUse: s.inUse, onlyVocabulary, maxTags: s.tagging.maxTags });
+  } catch (e) {
+    return failed(e);
+  }
+  row.status = "done";
+  row.fill(row.result);
+}
+
+/** Saves one result onto the PDF as it is now. */
+function apply(row) {
+  const current = store.books.find((b) => b.key === row.book.key);
+  if (!current || !row.result || row.applied || row.status !== "done") return;
+  update(current.key, applied(current, row.result, row.edited()));
+  row.applied = true;
+}
+
+function applyDone() {
+  rows.forEach(apply);
+  onChange();
+}
+
+function applyAll() {
+  applyDone();
+  dialog.close();
+}
+
+/** Applies the successful results, then back to the options for the failed PDFs. */
+function retryFailed() {
+  applyDone();
+  retry = rows.filter((x) => x.status === "failed").map((x) => x.book);
+  scopeId = "failed";
+  rows = [];
+  phase = "options";
+  buildOptions();
+  o.scope.focus();
+}
+
+/** Applies the successful results, tags the failed PDFs (to find them later) and closes. */
+function tagFailed() {
+  const tag = remembered.failedTag.trim();
+  if (!tag) return;
+  applyDone();
+  tagMany(
+    rows.filter((x) => x.status === "failed").map((x) => x.book.key),
+    [tag],
+    [],
+  );
+  onChange();
+  dialog.close();
+}
