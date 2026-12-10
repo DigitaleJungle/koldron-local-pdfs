@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./koldron.js", () => ({ call: vi.fn() }));
 const { call } = await import("./koldron.js");
-const { KeyRefused, clean, gone, mergeLibrary, officialPath, plan, productsFrom, readyUrl, sync } = await import("./drivethrurpg.js");
+const { KeyRefused, clean, gone, mergeLibrary, officialPath, plan, productsFrom, readyUrl, sync, testConnection } = await import("./drivethrurpg.js");
 
 const file = (index, filename, md5 = null) => ({ index, filename, md5 });
 const product = (id, name, files, publisher = "Pub") => ({ orderProductId: id, name, publisher, files });
@@ -133,5 +133,40 @@ describe("where files go and what a sync does", () => {
     expect(readyUrl({ url: "https://a.b/c" })).toBe("https://a.b/c");
     expect(() => readyUrl({ status: "Failed" })).toThrow("Failed");
     expect(() => readyUrl({ url: "http://insecure" })).toThrow("no download address");
+  });
+});
+
+describe("Test", () => {
+  const bytes = (value) => new TextEncoder().encode(JSON.stringify(value)).buffer;
+  /** A fake app whose download of the prepared file does `download()`. */
+  function fakeApp(library, download) {
+    call.mockImplementation(async (name, ...args) => {
+      if (name === "secrets.get") return "key";
+      const url = new URL(args[0]);
+      if (url.pathname.endsWith("auth_key")) return bytes({ token: "t" });
+      if (url.pathname.endsWith("order_products")) return bytes(library);
+      if (url.pathname.endsWith("prepare")) return bytes({ url: "https://files.example/x.pdf" });
+      return download();
+    });
+  }
+  const library = [{ orderProductId: 1, name: "B", files: [{ index: 0, filename: "art.zip" }, { index: 1, filename: "book.pdf" }] }];
+
+  it("asks for the first PDF's first byte, and counts a whole file past the size limit as reached", async () => {
+    fakeApp(library, async () => new ArrayBuffer(1));
+    await expect(testConnection()).resolves.toBe("book.pdf");
+    expect(call).toHaveBeenLastCalledWith("net.fetch", "https://files.example/x.pdf", { headers: { Range: "bytes=0-0" } });
+    fakeApp(library, async () => {
+      throw new Error("https://files.example/x.pdf: the response body is larger than request limit: 209715200");
+    });
+    await expect(testConnection()).resolves.toBe("book.pdf");
+  });
+
+  it("says what went wrong with the download, and only tries the key without a PDF", async () => {
+    fakeApp(library, async () => {
+      throw new Error('Local PDF\'s has no permission "net:files.example".');
+    });
+    await expect(testConnection()).rejects.toThrow("no permission");
+    fakeApp([{ orderProductId: 1, name: "B", files: [{ index: 0, filename: "art.zip" }] }], async () => new ArrayBuffer(1));
+    await expect(testConnection()).resolves.toBeNull();
   });
 });

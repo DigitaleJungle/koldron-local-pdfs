@@ -1,9 +1,9 @@
 // Settings → Integrations: DriveThruRPG for Local PDF's. Switched on, it keeps a sync folder (one of Local PDF's
 // folders) in step with the DM's purchases; the key is kept in the system keychain (secrets.*). Every change here
-// waits for the Settings dialog's Save. Check, Quick sync and Full sync run here too, with the saved settings.
+// waits for the Settings dialog's Save. Test, Check, Quick sync and Full sync run here too, with the saved settings.
 import { call, onSettings, setUnsaved, useTheme } from "./koldron.js";
 import { el, flush, load, save, scan, store, withControlsOff } from "./store.js";
-import { KEY_SECRET, checkKey } from "./drivethrurpg.js";
+import { KEY_SECRET, checkKey, testConnection } from "./drivethrurpg.js";
 import { reportParts, syncRunner, syncText } from "./drivethrurpg-ui.js";
 
 const $ = (id) => document.getElementById(id);
@@ -60,12 +60,14 @@ function render() {
 
 const syncOn = () => saved().on && store.folders.some((f) => f.id === saved().folder);
 const drpgRun = syncRunner(() => renderSync());
+let testing = false;
+let tested = ""; // what the last Test found
 store.onProgress = () => renderSync();
 
 function renderSync() {
   $("drpg-actions").hidden = !syncOn();
-  for (const b of document.querySelectorAll("#drpg-actions [data-mode]")) b.disabled = !!drpgRun.progress || !!store.scanning || hasChanges();
-  $("drpg-status").textContent = drpgRun.progress ? syncText(drpgRun.progress) : store.scanning ? "Scanning…" : "";
+  for (const b of document.querySelectorAll("#drpg-actions [data-mode], #drpg-test")) b.disabled = testing || !!drpgRun.progress || !!store.scanning || hasChanges();
+  $("drpg-status").textContent = testing ? "Testing…" : drpgRun.progress ? syncText(drpgRun.progress) : store.scanning ? "Scanning…" : tested;
   $("drpg-cancel").hidden = !drpgRun.progress;
   $("drpg-cancel").disabled = drpgRun.cancelled;
 }
@@ -74,6 +76,7 @@ function renderSync() {
 async function runSync(mode) {
   if (drpgRun.progress || !syncOn()) return;
   showError(null);
+  tested = "";
   $("drpg-report").hidden = true;
   const report = await drpgRun.start(saved().folder, mode, showError);
   if (!report) return;
@@ -85,6 +88,24 @@ async function runSync(mode) {
 
 for (const b of document.querySelectorAll("#drpg-actions [data-mode]")) b.onclick = () => runSync(b.dataset.mode);
 $("drpg-cancel").onclick = () => drpgRun.cancel();
+
+/** Signs in and asks for one PDF's first byte, saying whether that worked. */
+$("drpg-test").onclick = async () => {
+  showError(null);
+  $("drpg-report").hidden = true;
+  testing = true;
+  tested = "";
+  renderSync();
+  try {
+    const name = await testConnection();
+    tested = name ? `Works: key accepted, ${name} can be downloaded.` : "Key accepted. No PDF in your library to try a download.";
+  } catch (e) {
+    showError(e);
+  } finally {
+    testing = false;
+    renderSync();
+  }
+};
 
 onSettings(async (action) => {
   if (action === "discard") {

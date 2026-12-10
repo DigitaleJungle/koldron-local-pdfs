@@ -215,6 +215,27 @@ class Session {
   }
 }
 
+/** Test: signs in with the saved key, then has DriveThruRPG prepare the first PDF on the library's first page and
+ *  asks for its first byte only, through every redirect the real download takes, so a refused key, a file DriveThruRPG
+ *  won't prepare or a download host the addon may not reach shows up. The PDF's name, or null when that page has no
+ *  PDF (only the key was tried). */
+export async function testConnection() {
+  const applicationKey = await call("secrets.get", KEY_SECRET);
+  if (!applicationKey) throw new Error("Save your DriveThruRPG application key first.");
+  const session = new Session(applicationKey, await signIn(applicationKey));
+  const query = { library: "1", archived: "0", getChecksum: "0", getFilters: "0", page: "1", pageSize: String(PAGE_SIZE) };
+  const product = productsFrom(await session.get("order_products", query)).find((p) => p.files.some((f) => isPdf(f.filename)));
+  if (!product) return null;
+  const file = product.files.find((f) => isPdf(f.filename));
+  try {
+    await call("net.fetch", await session.downloadUrl(product, file, () => false), { headers: { Range: "bytes=0-0" } });
+  } catch (e) {
+    // A server that ignores Range sends the whole file; past net.fetch's size limit it did answer, which is enough.
+    if (!/larger than/i.test(String(e?.message ?? e))) throw e;
+  }
+  return file.filename;
+}
+
 export class Cancelled extends Error {
   constructor() {
     super("The sync was cancelled.");

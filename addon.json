@@ -2,10 +2,10 @@
   "api": 1,
   "id": "local-pdfs",
   "name": "Local PDF's",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "license": "MPL-2.0",
   "github": "https://github.com/DigitaleJungle/koldron-local-pdfs",
-  "permissions": ["folders:read", "folders:write", "secrets", "search", "homebrew", "net:api.drivethrurpg.com", "net:watermark.drivethrurpg.com", "addons:kolly-ai"],
+  "permissions": ["folders:read", "folders:write", "secrets", "search", "homebrew", "net:api.drivethrurpg.com", "net:watermark.drivethrurpg.com", "net:c4585362bda6f7a234acb91a919bf079.r2.cloudflarestorage.com", "addons:kolly-ai"],
   "settings": [
     { "section": "library", "entry": "ui/settings.html" },
     { "section": "integrations", "entry": "ui/integrations.html", "label": "DriveThruRPG" }
