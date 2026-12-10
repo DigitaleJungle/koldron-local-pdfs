@@ -4,7 +4,8 @@
     <meta charset="utf-8" />
     <title>DriveThruRPG settings</title>
     <script src="theme.js"></script>
-    <link rel="stylesheet" href="library.css" />
+    <link rel="stylesheet" href="/_koldron/koldron.css" />
+    <link rel="stylesheet" href="settings.css" />
     <script type="module" src="integrations.js"></script>
   </head>
   <body>
@@ -20,17 +21,17 @@
             </span>
           </span>
           <div id="drpg-key-saved" class="row" hidden>
-            <button type="button" id="drpg-key-replace" class="btn small">Replace</button>
-            <button type="button" id="drpg-key-remove" class="btn small">Remove</button>
+            <button type="button" id="drpg-key-replace" class="btn btn-small">Replace</button>
+            <button type="button" id="drpg-key-remove" class="btn btn-small">Remove</button>
             <span class="muted">Saved in the system keychain</span>
           </div>
           <div id="drpg-key-removed" class="row" hidden>
             <span>Removed when you save</span>
-            <button type="button" id="drpg-key-undo" class="btn small">Undo</button>
+            <button type="button" id="drpg-key-undo" class="btn btn-small">Undo</button>
           </div>
           <div id="drpg-key-new" class="row" hidden>
             <input id="drpg-key" type="password" autocomplete="off" spellcheck="false" />
-            <button type="button" id="drpg-key-cancel" class="btn small" hidden>Cancel</button>
+            <button type="button" id="drpg-key-cancel" class="btn btn-small" hidden>Cancel</button>
           </div>
         </div>
         <label class="field"><span>Sync folder</span> <select id="drpg-folder"></select></label>
@@ -38,11 +39,11 @@
       </div>
       <!-- Shown when DriveThruRPG is on with a sync folder, as saved. -->
       <div id="drpg-actions" class="row" hidden>
-        <button type="button" class="btn small" data-mode="check">Check</button>
-        <button type="button" class="btn small" data-mode="quick">Quick sync</button>
-        <button type="button" class="btn small" data-mode="full">Full sync</button>
+        <button type="button" class="btn btn-small" data-mode="check">Check</button>
+        <button type="button" class="btn btn-small" data-mode="quick">Quick sync</button>
+        <button type="button" class="btn btn-small" data-mode="full">Full sync</button>
         <span id="drpg-status" class="muted" role="status"></span>
-        <button type="button" id="drpg-cancel" class="btn small" hidden>Cancel</button>
+        <button type="button" id="drpg-cancel" class="btn btn-small" hidden>Cancel</button>
       </div>
       <p id="drpg-error" class="error" role="alert" hidden></p>
       <div id="drpg-report" hidden></div>

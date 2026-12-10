@@ -1,0 +1,202 @@
+/* The Settings panels (Library and Integrations → DriveThruRPG); the rest of their look is the app's
+   (/_koldron/koldron.css). */
+
+.settings section,
+.settings .accordion,
+.settings .confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.settings .subheading {
+  display: inline;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.settings summary {
+  cursor: pointer;
+}
+
+.settings-list,
+#drpg-report ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--settings-list-height);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  overflow-y: auto;
+}
+
+.settings-folder {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+}
+
+.settings-folder svg.i {
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-muted);
+}
+
+.settings-folder .grow {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings li.confirm {
+  padding: var(--space-2) 0;
+}
+
+.settings .limit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings .limit select {
+  min-height: var(--control-height-sm);
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* A titled group whose heading sits close to its fields. */
+.settings section.compact {
+  gap: var(--space-1);
+}
+
+.settings-group .row input {
+  flex: 1;
+  min-width: 12em;
+}
+
+/* Adds or edits a prompt. The frame grows to the dialog's full height (settings.js), so it isn't capped at the
+   frame's; its backdrop could only dim the frame, a dark box in Settings: none. */
+#prompt-dialog {
+  width: min(100% - 2 * var(--space-4), var(--dialog-width));
+  max-height: none;
+  padding: var(--space-6);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-drawer);
+}
+
+#prompt-dialog::backdrop {
+  background: none;
+}
+
+#prompt-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+#prompt-dialog h2 {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+#prompt-dialog .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+#prompt-dialog .field textarea {
+  width: 100%;
+}
+
+/* A field's label with a (i) beside it; the (i) shows its tooltip on hover or keyboard focus. */
+.label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.hint {
+  position: relative;
+  display: inline-flex;
+}
+
+.hint-btn {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: help;
+}
+
+.hint-btn svg.i {
+  width: calc(var(--icon-size) * 0.8);
+  height: calc(var(--icon-size) * 0.8);
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  width: max-content;
+  max-width: 20rem;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-drawer);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: normal;
+  visibility: hidden;
+}
+
+.hint:hover .tooltip,
+.hint-btn:focus-visible + .tooltip {
+  visibility: visible;
+}
+
+/* DriveThruRPG */
+#drpg-report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+#drpg-report .report-title {
+  font-weight: var(--weight-semibold);
+}
+
+/* Each list folds away under its title. */
+#drpg-report summary {
+  padding: var(--space-1) 0;
+  cursor: pointer;
+}
+
+#drpg-report details[open] summary {
+  margin-bottom: var(--space-2);
+}
+
+#drpg-report li {
+  padding: var(--space-1) 0;
+  overflow-wrap: anywhere;
+}

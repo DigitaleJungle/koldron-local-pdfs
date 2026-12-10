@@ -131,10 +131,10 @@ function renderTagging() {
   $("prompts").hidden = !t.prompts.length;
   $("prompts").replaceChildren(
     ...t.prompts.map((p, i) => {
-      const edit = el("button", { type: "button", id: `prompt-edit-${i}`, className: "btn small", textContent: "Edit" });
+      const edit = el("button", { type: "button", id: `prompt-edit-${i}`, className: "btn btn-small", textContent: "Edit" });
       edit.setAttribute("aria-label", `Edit ${p.name}`);
       edit.onclick = () => openPrompt(i);
-      const remove = el("button", { type: "button", className: "btn small", textContent: "Delete" });
+      const remove = el("button", { type: "button", className: "btn btn-small", textContent: "Delete" });
       remove.setAttribute("aria-label", `Delete ${p.name}`);
       remove.onclick = () => {
         setTagging({ prompts: t.prompts.filter((_, j) => j !== i) });
@@ -185,9 +185,9 @@ function renderFolders() {
     ...shown.map((f) => {
       const isNew = added.includes(f);
       if (removing === f.id) {
-        const keep = el("button", { type: "button", className: "btn small", textContent: "Keep" });
+        const keep = el("button", { type: "button", className: "btn btn-small", textContent: "Keep" });
         keep.onclick = () => ((removing = null), render());
-        const remove = el("button", { type: "button", className: "btn small danger", textContent: "Remove" });
+        const remove = el("button", { type: "button", className: "btn btn-small btn-danger", textContent: "Remove" });
         remove.onclick = () =>
           busy(async () => {
             removing = null;
@@ -204,9 +204,9 @@ function renderFolders() {
       const n = isNew
         ? el("span", { className: "muted", textContent: "Scanned after Save" })
         : unreadable
-          ? el("span", { className: "problem", textContent: "Can't read" })
+          ? el("span", { className: "error", textContent: "Can't read" })
           : el("span", { className: "muted", textContent: count.format(live.filter((b) => b.folder === f.id).length) });
-      const x = el("button", { type: "button", className: "btn icon-only" }, icon(ICONS.x));
+      const x = el("button", { type: "button", className: "btn btn-icon" }, icon(ICONS.x));
       x.setAttribute("aria-label", `Remove ${f.name} from the library`);
       x.disabled = !!store.scanning;
       x.onclick = () => ((removing = f.id), render());
@@ -230,7 +230,7 @@ function renderTrash() {
   $("trash").hidden = $("restore-all").hidden = trashed.length === 0;
   $("trash").replaceChildren(
     ...trashed.map((b) => {
-      const restore = el("button", { type: "button", className: "btn small", textContent: "Restore" });
+      const restore = el("button", { type: "button", className: "btn btn-small", textContent: "Restore" });
       restore.setAttribute("aria-label", `Restore ${b.name}`);
       restore.onclick = () => {
         setTrashed([b.key], false);
@@ -261,7 +261,7 @@ function renderImport() {
   // A backup folder not added yet: the user picks it, and its PDFs are matched by its name and their paths.
   $("missing-list").replaceChildren(
     ...plan.missing.map((folder) => {
-      const add = el("button", { type: "button", className: "btn small", textContent: "Add folder…" });
+      const add = el("button", { type: "button", className: "btn btn-small", textContent: "Add folder…" });
       add.setAttribute("aria-label", `Add folder ${baseName(folder)}…`);
       add.onclick = () => busy(addFolder, "backup-error");
       return el("li", { className: "settings-folder" }, icon(ICONS.folder), el("span", { className: "grow", textContent: folder }), add);

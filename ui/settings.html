@@ -4,7 +4,9 @@
     <meta charset="utf-8" />
     <title>Local PDF's settings</title>
     <script src="theme.js"></script>
-    <link rel="stylesheet" href="library.css" />
+    <link rel="stylesheet" href="/_koldron/koldron.css" />
+    <link rel="stylesheet" href="taginput.css" />
+    <link rel="stylesheet" href="settings.css" />
     <script type="module" src="settings.js"></script>
   </head>
   <body>
@@ -23,8 +25,8 @@
         <p id="no-folders" class="muted" hidden>No folders yet.</p>
         <ul id="folders" class="settings-list"></ul>
         <div class="row">
-          <button type="button" id="add-folder" class="btn small">Add folder</button>
-          <button type="button" id="scan" class="btn small">Scan folders</button>
+          <button type="button" id="add-folder" class="btn btn-small">Add folder</button>
+          <button type="button" id="scan" class="btn btn-small">Scan folders</button>
           <span id="found" class="muted" role="status"></span>
         </div>
       </section>
@@ -36,14 +38,14 @@
         <summary><h3 id="trash-title" class="subheading"></h3></summary>
         <p id="trash-empty" class="muted">The trash is empty.</p>
         <ul id="trash" class="settings-list"></ul>
-        <div class="row"><button type="button" id="restore-all" class="btn small">Restore all</button></div>
+        <div class="row"><button type="button" id="restore-all" class="btn btn-small">Restore all</button></div>
       </details>
 
       <section aria-labelledby="backup-title">
         <h3 id="backup-title" class="subheading">Backup</h3>
         <div id="backup-actions" class="row">
-          <button type="button" id="export" class="btn small">Export…</button>
-          <button type="button" id="import" class="btn small">Import…</button>
+          <button type="button" id="export" class="btn btn-small">Export…</button>
+          <button type="button" id="import" class="btn btn-small">Import…</button>
         </div>
         <div id="import-confirm" class="confirm" role="alertdialog" aria-labelledby="import-question" hidden>
           <p id="import-question">The PDFs found get the backup's details; the others keep theirs. A copy of the current details is kept as library-before-import.json.</p>
@@ -53,8 +55,8 @@
             <ul id="missing-list" class="settings-list"></ul>
           </div>
           <div class="row">
-            <button type="button" id="import-apply" class="btn small primary">Import</button>
-            <button type="button" id="import-cancel" class="btn small">Cancel</button>
+            <button type="button" id="import-apply" class="btn btn-small btn-primary">Import</button>
+            <button type="button" id="import-cancel" class="btn btn-small">Cancel</button>
           </div>
         </div>
         <p id="backup-error" class="error" role="alert" hidden></p>
@@ -66,7 +68,7 @@
         <p id="cache-usage"></p>
         <div class="row">
           <label class="limit"><span>Size limit</span> <select id="cache-limit"></select></label>
-          <button type="button" id="cache-clear" class="btn small">Clear pages</button>
+          <button type="button" id="cache-clear" class="btn btn-small">Clear pages</button>
           <span id="cache-status" class="muted" role="status"></span>
         </div>
         <p id="cache-error" class="error" role="alert" hidden></p>
@@ -92,12 +94,12 @@
 
         <h4 class="subheading">AI prompts</h4>
         <ul id="prompts" class="settings-list"></ul>
-        <div class="row"><button type="button" id="prompt-add" class="btn small">Add prompt</button></div>
+        <div class="row"><button type="button" id="prompt-add" class="btn btn-small">Add prompt</button></div>
       </section>
     </div>
 
     <!-- Adds or edits a prompt; the frame grows to fit it (see the ResizeObserver in settings.js). -->
-    <dialog id="prompt-dialog" class="pdf-dialog" aria-labelledby="prompt-title">
+    <dialog id="prompt-dialog" aria-labelledby="prompt-title">
       <form id="prompt-form" method="dialog">
         <h2 id="prompt-title">Add prompt</h2>
         <label class="field"><span>Name</span><input id="prompt-name" type="text" autocomplete="off" /></label>
@@ -110,7 +112,7 @@
         <p id="prompt-error" class="error" role="alert" hidden></p>
         <div class="actions">
           <button type="button" id="prompt-cancel" class="btn">Cancel</button>
-          <button type="submit" class="btn primary">Save</button>
+          <button type="submit" class="btn btn-primary">Save</button>
         </div>
       </form>
     </dialog>

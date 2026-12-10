@@ -1,0 +1,82 @@
+/* The tag field: chips and a field in one box, with the tags in use listed under it. */
+.tag-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.tag-input:focus-within {
+  outline: var(--focus-ring) solid var(--color-focus);
+  outline-offset: var(--border-width);
+}
+
+.tag-chips {
+  display: contents;
+}
+
+.tag-input input {
+  flex: 1;
+  min-width: 128px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+}
+
+.chip-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-left: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  font-size: var(--text-sm);
+}
+
+.chip-tag .remove {
+  display: inline-flex;
+  padding: var(--space-1);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.chip-tag .remove svg.i {
+  width: 14px;
+  height: 14px;
+}
+
+.suggestions {
+  position: fixed;
+  inset: auto;
+  list-style: none;
+  max-height: calc(8 * var(--control-height-sm));
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop, var(--shadow-drawer));
+  color: var(--color-text);
+}
+
+.suggestions li {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.suggestions li.highlighted {
+  background: var(--color-accent-soft);
+}
