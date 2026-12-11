@@ -8,7 +8,8 @@
 import { addTag, suggest } from "./tags.js";
 import { ICONS, el, icon } from "./store.js";
 
-export function tagInput({ id, suggestions, onenter, placeholder = "Add a tag" }) {
+// With `chipsBelow`, the field is a plain one and the chips are apart (`chips`), for the caller to place under it.
+export function tagInput({ id, suggestions, onenter, placeholder = "Add a tag", chipsBelow = false }) {
   let tags = [];
   let all = suggestions;
   let open = false;
@@ -24,8 +25,8 @@ export function tagInput({ id, suggestions, onenter, placeholder = "Add a tag" }
   list.setAttribute("aria-label", "Tags in use");
   // In the top layer, so a dialog or a scrolling box around it can't clip it; placed under the field.
   list.popover = "manual";
-  const chips = el("span", { className: "tag-chips" });
-  const wrap = el("div", { className: "tag-input" }, chips, input, list);
+  const chips = el(chipsBelow ? "div" : "span", { className: chipsBelow ? "tag-chips below" : "tag-chips" });
+  const wrap = chipsBelow ? el("div", { className: "tag-search" }, input, list) : el("div", { className: "tag-input" }, chips, input, list);
 
   const removeButtons = () => [...chips.querySelectorAll(".remove")];
 
@@ -50,26 +51,33 @@ export function tagInput({ id, suggestions, onenter, placeholder = "Add a tag" }
     if (showing && highlighted >= 0) input.setAttribute("aria-activedescendant", `${id}-option-${highlighted}`);
     else input.removeAttribute("aria-activedescendant");
     if (!showing) return;
-    place();
     list.replaceChildren(
       ...matches.map((s, i) => {
         const li = el("li", { id: `${id}-option-${i}`, textContent: s, className: i === highlighted ? "highlighted" : "" });
         li.setAttribute("role", "option");
         li.setAttribute("aria-selected", String(i === highlighted));
-        // The field keeps focus (no blur), so the tag goes in.
-        li.onmousedown = (e) => {
-          e.preventDefault();
-          add(s);
-        };
-        li.onmouseenter = () => {
-          highlighted = i;
-          renderList();
-        };
+        li.dataset.index = String(i);
         return li;
       }),
     );
+    place();
     if (highlighted >= 0) list.children[highlighted]?.scrollIntoView({ block: "nearest" });
   }
+
+  // On the list, not each line: a line is drawn anew whenever the highlight moves, so a press must not depend on it.
+  const lineAt = (e) => e.target.closest?.("li[data-index]");
+  list.addEventListener("mousedown", (e) => {
+    const li = lineAt(e);
+    if (!li) return;
+    e.preventDefault(); // the field keeps focus (no blur), so the tag goes in
+    add(matches[Number(li.dataset.index)]);
+  });
+  list.addEventListener("mouseover", (e) => {
+    const i = Number(lineAt(e)?.dataset.index ?? -1);
+    if (i < 0 || i === highlighted) return;
+    highlighted = i;
+    renderList();
+  });
 
   function set(next) {
     tags = next;
@@ -105,9 +113,19 @@ export function tagInput({ id, suggestions, onenter, placeholder = "Add a tag" }
     // Enter and Space press the button, which removes it.
   }
 
+  /** Under the field, or above it when there's more room there (a page in a frame ends where the frame does). */
   function place() {
     const at = wrap.getBoundingClientRect();
-    Object.assign(list.style, { left: `${at.left}px`, top: `${at.bottom + 4}px`, width: `${at.width}px` });
+    const below = innerHeight - at.bottom - 8;
+    const above = at.top - 8;
+    const up = list.scrollHeight > below && above > below;
+    Object.assign(list.style, {
+      left: `${at.left}px`,
+      width: `${at.width}px`,
+      top: up ? "auto" : `${at.bottom + 4}px`,
+      bottom: up ? `${innerHeight - at.top + 4}px` : "auto",
+      maxHeight: `min(calc(8 * var(--control-height-sm)), ${Math.max(up ? above : below, 0)}px)`,
+    });
   }
   addEventListener("scroll", (e) => e.target !== list && showing() && place(), true);
   addEventListener("resize", () => showing() && place());
@@ -165,6 +183,7 @@ export function tagInput({ id, suggestions, onenter, placeholder = "Add a tag" }
 
   return {
     element: wrap,
+    chips,
     input,
     get tags() {
       return tags;

@@ -20,82 +20,115 @@
       </div>
 
       <div id="general" class="settings-tab" role="tabpanel" aria-labelledby="tab-general">
-      <section aria-labelledby="folders-title">
-        <h3 id="folders-title" class="subheading">Folders</h3>
-        <p id="no-folders" class="muted" hidden>No folders yet.</p>
-        <ul id="folders" class="settings-list"></ul>
-        <div class="row">
-          <button type="button" id="add-folder" class="btn btn-small">Add folder</button>
-          <button type="button" id="scan" class="btn btn-small">Scan folders</button>
-          <span id="found" class="muted" role="status"></span>
+      <section class="settings-section" aria-labelledby="folders-title">
+        <h3 id="folders-title">Folders</h3>
+        <div class="settings-card">
+          <p id="no-folders" class="settings-row settings-help" hidden>No folders yet.</p>
+          <ul id="folders" class="settings-list"></ul>
+          <div class="settings-foot">
+            <button type="button" id="add-folder" class="text-btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14" /><path d="M5 12h14" /></svg>Add folder</button>
+            <span id="found" class="settings-help grow" role="status"></span>
+            <button type="button" id="scan" class="btn btn-small">Scan folders</button>
+          </div>
         </div>
       </section>
 
-      <label class="check"><input type="checkbox" id="start-reading" /> Show Continue reading on the start screen</label>
+      <section class="settings-section" aria-labelledby="start-title">
+        <h3 id="start-title">Start screen</h3>
+        <div class="settings-card">
+          <div class="settings-row">
+            <label for="start-reading" class="settings-name">Show Continue reading</label>
+            <input type="checkbox" role="switch" id="start-reading" />
+          </div>
+        </div>
+      </section>
 
       <!-- Folded by default; the list scrolls in its own box. -->
-      <details class="accordion">
-        <summary><h3 id="trash-title" class="subheading"></h3></summary>
-        <p id="trash-empty" class="muted">The trash is empty.</p>
-        <ul id="trash" class="settings-list"></ul>
-        <div class="row"><button type="button" id="restore-all" class="btn btn-small">Restore all</button></div>
+      <details class="accordion settings-section">
+        <summary><h3 id="trash-title"></h3></summary>
+        <div class="settings-card">
+          <p id="trash-empty" class="settings-row settings-help">The trash is empty.</p>
+          <ul id="trash" class="settings-list"></ul>
+          <div id="trash-foot" class="settings-foot"><button type="button" id="restore-all" class="text-btn">Restore all</button></div>
+        </div>
       </details>
 
-      <section aria-labelledby="backup-title">
-        <h3 id="backup-title" class="subheading">Backup</h3>
-        <div id="backup-actions" class="row">
-          <button type="button" id="export" class="btn btn-small">Export…</button>
-          <button type="button" id="import" class="btn btn-small">Import…</button>
-        </div>
-        <div id="import-confirm" class="confirm" role="alertdialog" aria-labelledby="import-question" hidden>
-          <p id="import-question">The PDFs found get the backup's details; the others keep theirs. A copy of the current details is kept as library-before-import.json.</p>
-          <p id="import-match" class="muted"></p>
-          <div id="import-missing" hidden>
-            <p class="muted">Folders in the backup not added yet:</p>
-            <ul id="missing-list" class="settings-list"></ul>
+      <section class="settings-section" aria-labelledby="backup-title">
+        <h3 id="backup-title">Backup</h3>
+        <div class="settings-card">
+          <div id="backup-actions" class="settings-row">
+            <span class="settings-name">Details and tags</span>
+            <button type="button" id="export" class="btn btn-small">Export…</button>
+            <button type="button" id="import" class="btn btn-small">Import…</button>
           </div>
-          <div class="row">
-            <button type="button" id="import-apply" class="btn btn-small btn-primary">Import</button>
-            <button type="button" id="import-cancel" class="btn btn-small">Cancel</button>
+          <div id="import-confirm" class="settings-row confirm" role="alertdialog" aria-labelledby="import-question" hidden>
+            <p id="import-question">The PDFs found get the backup's details; the others keep theirs. A copy of the current details is kept as library-before-import.json.</p>
+            <p id="import-match" class="muted"></p>
+            <div id="import-missing" hidden>
+              <p class="muted">Folders in the backup not added yet:</p>
+              <ul id="missing-list" class="settings-list"></ul>
+            </div>
+            <div class="row">
+              <button type="button" id="import-apply" class="btn btn-small btn-primary">Import</button>
+              <button type="button" id="import-cancel" class="btn btn-small">Cancel</button>
+            </div>
           </div>
         </div>
         <p id="backup-error" class="error" role="alert" hidden></p>
         <p id="backup-status" class="muted" role="status"></p>
       </section>
 
-      <section aria-labelledby="cache-title">
-        <h3 id="cache-title" class="subheading">Local PDF's pages</h3>
-        <p id="cache-usage"></p>
-        <div class="row">
-          <label class="limit"><span>Size limit</span> <select id="cache-limit"></select></label>
-          <button type="button" id="cache-clear" class="btn btn-small">Clear pages</button>
-          <span id="cache-status" class="muted" role="status"></span>
+      <section class="settings-section" aria-labelledby="cache-title">
+        <h3 id="cache-title">Local PDF's pages</h3>
+        <div class="settings-card">
+          <div class="settings-row">
+            <label for="cache-limit" class="settings-name">Size limit</label>
+            <select id="cache-limit"></select>
+          </div>
+          <div class="settings-row">
+            <div class="settings-name">Cached pages<p id="cache-usage" class="settings-help"></p></div>
+            <span id="cache-status" class="settings-help" role="status"></span>
+            <button type="button" id="cache-clear" class="btn btn-small btn-danger">Clear pages</button>
+          </div>
         </div>
         <p id="cache-error" class="error" role="alert" hidden></p>
       </section>
       </div>
 
-      <section id="ai-section" class="settings-group" role="tabpanel" aria-labelledby="tab-ai" hidden>
-        <div class="field">
-          <label for="ai-method">Default PDF method</label>
-          <div class="row">
-            <select id="ai-method" aria-describedby="ai-method-cost ai-method-help"></select>
-            <span id="ai-method-cost" class="muted"></span>
-          </div>
-        </div>
-        <p id="ai-method-help" class="muted"></p>
-        <section class="settings-group compact" aria-labelledby="ai-tags-title">
-          <h4 id="ai-tags-title" class="subheading">Tags</h4>
-          <div class="row">
-            <label class="field"><span>Max tags per PDF</span><input id="max-tags" type="number" min="1" max="20" /></label>
-            <label class="field"><span>Skip PDFs with at least this many tags</span><input id="skip-with-tags" type="number" min="1" max="100" /></label>
+      <div id="ai-section" class="settings-tab" role="tabpanel" aria-labelledby="tab-ai" hidden>
+        <section class="settings-section" aria-labelledby="ai-tagging-title">
+          <h3 id="ai-tagging-title">Tagging</h3>
+          <div class="settings-card">
+            <div class="settings-row">
+              <div class="settings-name">
+                <label for="ai-method">Default PDF method</label>
+                <p id="ai-method-help" class="settings-help"></p>
+              </div>
+              <span id="ai-method-cost" class="settings-help"></span>
+              <select id="ai-method" aria-describedby="ai-method-cost ai-method-help"></select>
+            </div>
+            <div class="settings-row">
+              <label for="max-tags" class="settings-name">Max tags per PDF</label>
+              <input id="max-tags" class="number" type="number" min="1" max="20" />
+            </div>
+            <div class="settings-row">
+              <label for="skip-with-tags" class="settings-name">Skip PDFs with at least</label>
+              <span class="number"><input id="skip-with-tags" type="number" min="1" max="100" aria-describedby="skip-unit" /><span id="skip-unit" class="settings-help">tags</span></span>
+            </div>
           </div>
         </section>
 
-        <h4 class="subheading">AI prompts</h4>
-        <ul id="prompts" class="settings-list"></ul>
-        <div class="row"><button type="button" id="prompt-add" class="btn btn-small">Add prompt</button></div>
-      </section>
+        <section class="settings-section" aria-labelledby="ai-prompts-title">
+          <h3 id="ai-prompts-title">AI prompts</h3>
+          <div class="settings-card">
+            <p id="no-prompts" class="settings-row settings-help" hidden>No prompts yet.</p>
+            <ul id="prompts" class="settings-list"></ul>
+            <div class="settings-foot">
+              <button type="button" id="prompt-add" class="text-btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14" /><path d="M5 12h14" /></svg>Add prompt</button>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
 
     <!-- Adds or edits a prompt; the frame grows to fit it (see the ResizeObserver in settings.js). -->
@@ -106,9 +139,12 @@
         <label class="field"><span>Instructions</span><textarea id="prompt-text" rows="3"></textarea></label>
         <div class="field">
           <label for="prompt-vocabulary">Tag vocabulary</label>
-          <div id="prompt-vocabulary-slot"></div>
+          <div class="row vocabulary">
+            <div id="prompt-vocabulary-slot"></div>
+            <label class="check"><input type="checkbox" id="prompt-vocabulary-only" /> Only use tags from the vocabulary</label>
+          </div>
+          <div id="prompt-vocabulary-chips"></div>
         </div>
-        <label class="check"><input type="checkbox" id="prompt-vocabulary-only" /> Only use tags from the vocabulary</label>
         <p id="prompt-error" class="error" role="alert" hidden></p>
         <div class="actions">
           <button type="button" id="prompt-cancel" class="btn">Cancel</button>

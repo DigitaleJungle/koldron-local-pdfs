@@ -106,8 +106,9 @@ $("ai-method").onchange = (e) => setTagging({ method: e.target.value });
 $("skip-with-tags").onchange = (e) => setTagging({ skipWithTags: (e.target.checkValidity() && e.target.valueAsNumber) || tagging().skipWithTags });
 $("max-tags").onchange = (e) => setTagging({ maxTags: (e.target.checkValidity() && e.target.valueAsNumber) || tagging().maxTags });
 
-const vocabularyField = tagInput({ id: "prompt-vocabulary", suggestions: [], placeholder: "Preferred tags" });
+const vocabularyField = tagInput({ id: "prompt-vocabulary", suggestions: [], placeholder: "Preferred tags", chipsBelow: true });
 $("prompt-vocabulary-slot").replaceWith(vocabularyField.element);
+$("prompt-vocabulary-chips").replaceWith(vocabularyField.chips);
 /** The prompt being edited (its index), or -1 for a new one. */
 let editingPrompt = -1;
 
@@ -129,6 +130,7 @@ function renderTagging() {
   $("skip-with-tags").value = String(t.skipWithTags);
   $("max-tags").value = String(t.maxTags);
   $("prompts").hidden = !t.prompts.length;
+  $("no-prompts").hidden = t.prompts.length > 0;
   $("prompts").replaceChildren(
     ...t.prompts.map((p, i) => {
       const edit = el("button", { type: "button", id: `prompt-edit-${i}`, className: "btn btn-small", textContent: "Edit" });
@@ -227,7 +229,7 @@ function renderTrash() {
   const trashed = store.books.filter((b) => b.trashed);
   $("trash-title").textContent = `Trash (${count.format(trashed.length)})`;
   $("trash-empty").hidden = trashed.length > 0;
-  $("trash").hidden = $("restore-all").hidden = trashed.length === 0;
+  $("trash").hidden = $("trash-foot").hidden = trashed.length === 0;
   $("trash").replaceChildren(
     ...trashed.map((b) => {
       const restore = el("button", { type: "button", className: "btn btn-small", textContent: "Restore" });

@@ -30,6 +30,28 @@
   outline: none;
 }
 
+/* With the chips apart: a plain field (the app's look), the chips in their own line under it. */
+.tag-search {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.tag-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.tag-chips.below {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.tag-chips.below:empty {
+  display: none;
+}
+
 .chip-tag {
   display: inline-flex;
   align-items: center;

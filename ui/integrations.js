@@ -44,7 +44,7 @@ const busy = (action) => withControlsOff(action, showError, "button, select, inp
 function render() {
   $("drpg-on").checked = draft.on;
   $("drpg-autosync").checked = draft.autosync;
-  $("drpg-setup").hidden = !draft.on;
+  for (const row of document.querySelectorAll(".drpg-setup")) row.hidden = !draft.on;
   $("drpg-key-saved").hidden = !keySaved || replacingKey || removingKey;
   $("drpg-key-removed").hidden = !removingKey;
   $("drpg-key-new").hidden = (keySaved && !replacingKey) || removingKey;
