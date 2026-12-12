@@ -202,11 +202,6 @@ select:disabled {
   color: var(--color-accent-text);
 }
 
-.btn.small {
-  min-height: var(--control-height-sm);
-  padding: 0 var(--space-2);
-}
-
 .btn.icon-only {
   width: var(--control-height);
   padding: 0;
@@ -1605,10 +1600,31 @@ html:has(.preview-page),
   gap: var(--space-2);
 }
 
+.ai-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ai-header .btn {
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+/* Fill in: toggles, as the filter chips, at the dialog's text size. */
 .ai-layout .fill {
   flex-direction: row;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
+  gap: var(--space-2);
+}
+
+.ai-layout .fill .chip {
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
 }
 
 .ai-layout .fill legend {
@@ -1619,7 +1635,7 @@ html:has(.preview-page),
 .ai-layout .choices {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3) var(--space-5);
+  gap: var(--space-3);
 }
 
 .ai-layout .choices .field {
@@ -1633,33 +1649,89 @@ html:has(.preview-page),
   gap: var(--space-2);
 }
 
-.ai-layout .row input {
+.ai-layout .row input,
+.ai-layout .row select {
   flex: 1;
+  min-width: 0;
+}
+
+.ai-layout .row {
+  flex-wrap: nowrap;
+}
+
+.advanced {
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
 }
 
 .advanced summary {
-  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   font-weight: var(--weight-semibold);
+  list-style: none;
   cursor: pointer;
+}
+
+.advanced summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A chevron that turns down when open. */
+.advanced summary::before {
+  content: "";
+  width: 0.4em;
+  height: 0.4em;
+  margin: 0 var(--space-1);
+  border-right: calc(1.5 * var(--border-width)) solid currentColor;
+  border-bottom: calc(1.5 * var(--border-width)) solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.advanced[open] summary::before {
+  transform: rotate(45deg);
 }
 
 .advanced-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-  padding-left: var(--space-4);
-  border-left: calc(2 * var(--border-width)) solid var(--color-border);
+  gap: var(--space-4);
+  margin-top: var(--space-4);
 }
 
-.advanced-body .btn.small {
-  align-self: flex-start;
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.label-row label {
+  font-weight: var(--weight-semibold);
+}
+
+button.link {
+  padding: 0 var(--space-1);
+  border: none;
+  background: none;
+  color: var(--color-link);
+  cursor: pointer;
 }
 
 .ai-layout .actions {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
+}
+
+.ai-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border);
 }
 
 .ai-progress {
@@ -1721,11 +1793,11 @@ html:has(.preview-page),
 
 .ai-failed {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: var(--space-2);
 }
 
-.ai-failed input {
-  width: calc(5 * var(--control-height));
+.ai-failed h3 {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
 }

@@ -608,8 +608,9 @@ $("edit-dialog").addEventListener("close", () => (editing = null));
 
 // --- Edit tags (the selection) ------------------------------------------------------------------------------------
 
-const bulkAdd = tagInput({ id: "bulk-add", suggestions: [], onenter: () => $("tags-form").requestSubmit() });
+const bulkAdd = tagInput({ id: "bulk-add", suggestions: [], onenter: () => $("tags-form").requestSubmit(), chipsBelow: true });
 $("bulk-add-slot").replaceWith(bulkAdd.element);
+$("bulk-add-chips").replaceWith(bulkAdd.chips);
 let bulk = null;
 
 function openTagsDialog() {
@@ -619,8 +620,7 @@ function openTagsDialog() {
   $("tags-title").textContent = `Edit tags of ${plural(chosen.length, "PDF")}`;
   bulkAdd.reset([], allTags());
   const present = tagsOn(chosen);
-  $("bulk-none").hidden = present.length > 0;
-  $("bulk-help").hidden = present.length === 0;
+  $("bulk-remove-set").hidden = present.length === 0;
   $("bulk-remove").replaceChildren(
     ...present.map(([tag, n]) => {
       const box = el("input", { type: "checkbox" });

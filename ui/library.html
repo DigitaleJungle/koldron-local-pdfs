@@ -124,7 +124,6 @@
         <div class="field">
           <label for="edit-tags">Tags</label>
           <div id="edit-tags-slot"></div>
-          <span class="muted">Tab to add a tag. Enter to save. Backspace on an empty field removes the last tag.</span>
         </div>
         <label class="field"><span>Short description</span><input id="edit-short" type="text" autocomplete="off" /></label>
         <label class="field">
@@ -147,12 +146,10 @@
         <div class="field">
           <label for="bulk-add">Add tags</label>
           <div id="bulk-add-slot"></div>
-          <span class="muted">Tab to add a tag. Enter to save. Backspace on an empty field removes the last tag.</span>
+          <div id="bulk-add-chips"></div>
         </div>
-        <fieldset>
+        <fieldset id="bulk-remove-set">
           <legend>Remove tags</legend>
-          <p id="bulk-none" class="muted">The selected PDFs have no tags yet.</p>
-          <p id="bulk-help" class="muted">Ticked tags are removed from every selected PDF that has them.</p>
           <ul id="bulk-remove" class="bulk-remove"></ul>
         </fieldset>
         <div class="actions">
