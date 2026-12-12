@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NO_FILTERS, listedTags, passes, sortPdfs, tagCounts, tagUnavailable } from "./filters.js";
+import { NO_FILTERS, listedTags, passes, sortPdfs, tagCounts, tagCountsInView } from "./filters.js";
 
 const pdf = (name, tags = [], short = "", description = "", folder = "1") => ({ key: `${folder}/${name}.pdf`, folder, name, added: 0, tags, short, description, starred: false });
 const names = (books, f) => books.filter((b) => passes(b, { ...NO_FILTERS, ...f })).map((b) => b.name);
@@ -38,13 +38,11 @@ describe("Local PDF's filters", () => {
     expect(names(all, { folder: "2" })).toEqual(["Town"]);
   });
 
-  it("grey out a tag that would leave nothing, only once tags are picked", () => {
-    const shown = new Set(["maps", "dragons"]);
-    const f = { ...NO_FILTERS, tags: ["maps"] };
-    expect(tagUnavailable("Dragons", f, shown)).toBe(false);
-    expect(tagUnavailable("Lore", f, shown)).toBe(true);
-    expect(tagUnavailable("Lore", NO_FILTERS, shown)).toBe(false);
-    expect(tagUnavailable("Lore", { ...f, untaggedOnly: true }, shown)).toBe(false);
+  it("count each tag as the PDFs shown with it added, also from No tags", () => {
+    const inView = (f) => Object.fromEntries(tagCountsInView(all, all.filter((b) => passes(b, f)), f));
+    expect(inView({ ...NO_FILTERS, folder: "2" })).toEqual({ maps: 1 });
+    expect(inView({ ...NO_FILTERS, tags: ["dragons"] })).toEqual({ maps: 1, dragons: 1 });
+    expect(inView({ ...NO_FILTERS, untaggedOnly: true })).toEqual({ maps: 2, dragons: 1 });
   });
 
   it("count tags most used first, one spelling each, and list 10, 30 or every match", () => {

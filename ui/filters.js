@@ -27,10 +27,10 @@ export function passes(b, f) {
   return f.text.toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
 }
 
-/** With tags picked, a tag no shown PDF has would leave nothing, so it's greyed out. `shownTags`: lower case. */
-export function tagUnavailable(tag, f, shownTags) {
-  const key = tag.toLowerCase();
-  return !f.untaggedOnly && f.tags.length > 0 && !f.tags.includes(key) && !shownTags.has(key);
+/** Lower-case tag → how many PDFs `f` would show with that tag added (picking a tag ends "No tags"). `shown`: `books` passing `f`. */
+export function tagCountsInView(books, shown, f) {
+  const pool = f.untaggedOnly ? books.filter((b) => passes(b, { ...f, untaggedOnly: false })) : shown;
+  return new Map(tagCounts(pool).map((c) => [c.tag.toLowerCase(), c.count]));
 }
 
 /** Every tag in use (each spelling once, ignoring case) with how many PDFs have it, most used first. */

@@ -2,7 +2,7 @@
 // tab. Folders are added and removed, backups made and the trash emptied in Settings → Library (settings.js); the
 // files are never changed. The reader is a history step (ui.navigate), so the app's Back returns to the grid.
 import { call, onContext, useTheme } from "./koldron.js";
-import { NO_FILTERS, compareNames, listedTags, passes, sortPdfs, startsDescending, tagCounts, tagUnavailable } from "./filters.js";
+import { NO_FILTERS, compareNames, listedTags, passes, sortPdfs, startsDescending, tagCounts, tagCountsInView } from "./filters.js";
 import { rangeSelector } from "./rangeSelect.js";
 import { shownEntries } from "./reading.js";
 import { tagsOn } from "./tags.js";
@@ -125,8 +125,8 @@ function renderSidebar(list = shown()) {
   $("folder-list").replaceChildren(row(null, "All folders", ICONS.home), ...store.folders.map((f) => row(f.id, f.name, ICONS.folder)));
 
   const f = filters();
-  const shownTags = new Set(list.flatMap((b) => b.tags.map((t) => t.toLowerCase())));
   const all = counts();
+  const inView = tagCountsInView(live, list, f);
   const chips = [];
   // "No tags" isn't a tag name, so it's left out while searching tags.
   if (!ui.tagSearch.trim()) {
@@ -139,8 +139,9 @@ function renderSidebar(list = shown()) {
     };
     chips.push(none);
   }
-  for (const { tag, count: n } of listedTags(all, ui.tagSearch, ui.moreTags)) {
-    const off = tagUnavailable(tag, f, shownTags);
+  for (const { tag } of listedTags(all, ui.tagSearch, ui.moreTags)) {
+    const n = inView.get(tag.toLowerCase()) ?? 0;
+    const off = n === 0 && !ui.picked.has(tag.toLowerCase()); // adding it would leave nothing
     // aria-disabled, not disabled: it stays focusable, and its description says why.
     const chip = el("button", { type: "button", className: "chip", textContent: `${tag} (${count.format(n)})` });
     chip.setAttribute("aria-pressed", String(ui.picked.has(tag.toLowerCase())));
@@ -173,7 +174,20 @@ function renderSidebar(list = shown()) {
   if (focusedChip >= 0) ($("chips").children[focusedChip] ?? $("chips").lastElementChild)?.focus();
 
   for (const group of document.querySelectorAll(".yes-no")) {
-    for (const b of group.querySelectorAll("button")) b.setAttribute("aria-pressed", String(ui[group.dataset.filter] === b.dataset.value));
+    const name = group.dataset.filter;
+    for (const b of group.querySelectorAll("button")) {
+      const on = ui[name] === b.dataset.value;
+      b.setAttribute("aria-pressed", String(on));
+      // Like a tag: greyed when picking it would leave nothing.
+      const off = !on && !live.some((book) => passes(book, { ...f, [name]: b.dataset.value }));
+      if (off) {
+        b.setAttribute("aria-disabled", "true");
+        b.setAttribute("aria-describedby", "tag-hint");
+      } else {
+        b.removeAttribute("aria-disabled");
+        b.removeAttribute("aria-describedby");
+      }
+    }
   }
 }
 
@@ -233,6 +247,8 @@ function renderPill(all = shown()) {
     edit.onclick = openTagsDialog;
     const toggle = el("button", { type: "button", className: "sel-btn", textContent: allShownSelected ? "Deselect all shown" : "Select all shown" });
     toggle.onclick = () => {
+      // Selecting replaces the selection: PDFs picked under an earlier filter don't stay selected out of sight.
+      if (!allShownSelected) ui.selected.clear();
       for (const b of all) allShownSelected ? ui.selected.delete(b.key) : ui.selected.add(b.key);
       syncSelection();
     };
@@ -756,6 +772,7 @@ for (const group of document.querySelectorAll(".yes-no")) {
   for (const b of group.querySelectorAll("button")) {
     // Clicking the picked one again stops filtering on it.
     b.onclick = () => {
+      if (b.getAttribute("aria-disabled") === "true") return;
       const name = group.dataset.filter;
       ui[name] = ui[name] === b.dataset.value ? null : b.dataset.value;
       refresh();
@@ -777,8 +794,8 @@ addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
   if ((key !== "a" && key !== "d") || !modifier(e) || e.shiftKey || e.altKey) return;
   e.preventDefault();
+  ui.selected.clear(); // like "Select all shown": nothing stays selected out of sight
   if (key === "a") for (const b of shown()) ui.selected.add(b.key);
-  else ui.selected.clear();
   syncSelection();
 });
 $("selection").addEventListener("keydown", (e) => {
