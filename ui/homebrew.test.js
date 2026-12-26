@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changes, parseChapter, parseDraft, parseMagicItem, parseMonster, parseSpell, summary, unrecognized, unwrap } from "./homebrew.js";
+import { changes, parseChapter, parseDraft, parseMagicItem, parseMonster, parseSpell, unrecognized, unwrap } from "./homebrew.js";
 
 const dragon2024 = `# Adult Red Dragon
 Huge Dragon (Chromatic), Chaotic Evil
@@ -171,6 +171,7 @@ she sometimes flees`;
 
   it("keeps a fraction CR and never fails on text that isn't a stat block", () => {
     expect(parseMonster("Goblin\nSmall humanoid, neutral evil\nChallenge 1/4 (50 XP)").challenge_rating).toBe(0.25);
+    expect(parseMonster("Titan\nHit Points 1,200 (60d20 + 570)")).toMatchObject({ hit_points: 1200, hit_dice: "60d20" });
     expect(parseMonster("")).toEqual({ name: "" });
     expect(parseMonster("Just some words.\nAnd more.").name).toBe("Just some words.");
   });
@@ -257,17 +258,7 @@ describe("helpers", () => {
     expect(unwrap(["A long sen-", "tence ends.", "• first", "• second"])).toBe("A long sentence ends.\n- first\n- second");
   });
 
-  it("drafts each kind and lists what it found", () => {
+  it("drafts each kind", () => {
     expect(parseDraft("chapter", "Lore").name).toBe("Lore");
-    expect(summary("monster", parseMonster(owlbear2014))).toEqual([
-      ["Name", "Owlbear"],
-      ["Type", "Large monstrosity"],
-      ["AC", "13"],
-      ["HP", "59"],
-      ["Abilities", "20 12 17 3 12 7"],
-      ["CR", "3"],
-      ["Traits", "1"],
-      ["Actions", "2"],
-    ]);
   });
 });

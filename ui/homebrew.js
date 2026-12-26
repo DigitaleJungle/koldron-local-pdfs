@@ -280,7 +280,7 @@ function readMonster(text) {
 
   const ac = (fields["armor class"] ?? fields.ac)?.match(/\d+/);
   if (ac) monster.armor_class = [{ value: num(ac[0]) }];
-  const hp = (fields["hit points"] ?? fields.hp)?.match(/^(\d+)\s*(?:\(([^)]+)\))?/);
+  const hp = (fields["hit points"] ?? fields.hp)?.match(/^(\d[\d,]*)\s*(?:\(([^)]+)\))?/);
   if (hp) {
     monster.hit_points = num(hp[1]);
     if (hp[2]) {
@@ -514,33 +514,4 @@ export function changes(next, prev = {}) {
 /** The draft for a kind (`KINDS[].id`). */
 export function parseDraft(id, text) {
   return { monster: parseMonster, "magic-item": parseMagicItem, spell: parseSpell, chapter: parseChapter }[id](text);
-}
-
-/** A short list of what a draft has, for the panel: [label, value]. */
-export function summary(id, draft) {
-  const out = [["Name", draft.name || "—"]];
-  const count = (list, label) => list?.length && out.push([label, String(list.length)]);
-  if (id === "monster") {
-    if (draft.type) out.push(["Type", [draft.size, draft.type].filter(Boolean).join(" ")]);
-    if (draft.armor_class) out.push(["AC", String(draft.armor_class[0].value)]);
-    if (draft.hit_points !== undefined) out.push(["HP", String(draft.hit_points)]);
-    if (draft.strength !== undefined) out.push(["Abilities", ABILITIES.map((a) => draft[a]).join(" ")]);
-    if (draft.challenge_rating !== undefined) out.push(["CR", String(draft.challenge_rating)]);
-    count(draft.special_abilities, "Traits");
-    count(draft.actions, "Actions");
-    count(draft.bonus_actions, "Bonus actions");
-    count(draft.reactions, "Reactions");
-    count(draft.legendary_actions, "Legendary actions");
-  } else if (id === "magic-item") {
-    if (draft.equipment_category) out.push(["Category", draft.equipment_category.name]);
-    if (draft.rarity) out.push(["Rarity", draft.rarity.name + (draft.attunement ? ", attunement" : "")]);
-    count(draft.desc, "Paragraphs");
-  } else if (id === "spell") {
-    if (draft.level !== undefined) out.push(["Level", String(draft.level)]);
-    if (draft.school) out.push(["School", draft.school.name]);
-    if (draft.casting_time) out.push(["Casting time", draft.casting_time]);
-    if (draft.range) out.push(["Range", draft.range]);
-    if (draft.duration) out.push(["Duration", draft.duration]);
-  } else count(draft.sections, "Sections");
-  return out;
 }

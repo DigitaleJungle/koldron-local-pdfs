@@ -41,6 +41,9 @@ export function promptProblem(prompts, prompt, editing = -1) {
 
 // --- What to ask -------------------------------------------------------------------------------------------------
 
+/** What a run fills in: no tags when only the vocabulary's are allowed and it's empty. */
+export const allowedFill = (fill, vocabulary, onlyVocabulary) => ({ ...fill, tags: fill.tags && !(onlyVocabulary && !vocabulary.length) });
+
 /** What to ask for one PDF: tags are left out when it has enough already. */
 export function wanted(book, fill, skipWithTags) {
   return { tags: fill.tags && book.tags.length < skipWithTags, name: fill.name, short: fill.short, description: fill.description };
@@ -157,14 +160,13 @@ export function limitTags(tags, maxTags) {
 }
 
 /** The AI's tags made to fit what's there: one that matches a vocabulary tag or a tag already in use (apart from its
- *  capitals) takes that spelling, the vocabulary's first. With `onlyVocabulary` (and a vocabulary), a tag that isn't
- *  in it is dropped, whatever the AI was told. */
+ *  capitals) takes that spelling, the vocabulary's first. With `onlyVocabulary`, a tag that isn't in it is
+ *  dropped, whatever the AI was told: an empty vocabulary allows none. */
 export function conformTags(tags, vocabulary, inUse, onlyVocabulary) {
-  const strict = onlyVocabulary && vocabulary.length > 0;
   const find = (list, tag) => list.find((t) => same(t, tag))?.trim();
   const out = [];
   for (const tag of tags) {
-    const fitted = find(vocabulary, tag) ?? (strict ? null : (find(inUse, tag) ?? tag));
+    const fitted = find(vocabulary, tag) ?? (onlyVocabulary ? null : (find(inUse, tag) ?? tag));
     if (fitted && !out.some((o) => same(o, fitted))) out.push(fitted);
   }
   return out;

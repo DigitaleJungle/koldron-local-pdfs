@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./koldron.js", () => ({ call: vi.fn() }));
 vi.mock("./pdf.js", () => ({ deleteStored: vi.fn(async () => {}), makeCovers: vi.fn(), setCacheLimit: vi.fn(), storedNames: vi.fn(async () => new Set()), openPdf: vi.fn(), renderJpeg: vi.fn(async () => new Blob(["x"])) }));
 const { call } = await import("./koldron.js");
-const { openPdf } = await import("./pdf.js");
+const { deleteStored, openPdf } = await import("./pdf.js");
 const { splitPages, splitTextAnswer, textFile, textFileOf } = await import("./pdftext.js");
 const { RunError, prepare } = await import("./aicontent.js");
-const { load, scan, store } = await import("./store.js");
+const { flush, load, scan, setView, store } = await import("./store.js");
 
 vi.stubGlobal("FileReader", class {
   readAsDataURL() {
@@ -188,8 +188,14 @@ describe("cleaning up on a scan", () => {
     app.listFails = true;
     store.folders = [];
     await load();
+    call.mockClear();
+    deleteStored.mockClear();
     await scan();
+    setView("cards", true);
+    await flush();
     expect(texts()).toEqual([kept]);
+    expect(deleteStored).not.toHaveBeenCalled(); // the covers
+    expect(call.mock.calls.some(([name]) => name === "search.setEntries")).toBe(false);
     app.listFails = false;
     await load();
     await scan();

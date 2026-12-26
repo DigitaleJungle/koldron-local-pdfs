@@ -29,6 +29,12 @@ let sent = {};
 let toldName = false;
 /** How many pieces of unrecognised text were already told of (each is said once). */
 let toldUnrecognized = 0;
+/** Counts the forms: text read for one that closed meanwhile is dropped. */
+let form = 0;
+function newForm() {
+  [taken, sent, toldName, toldUnrecognized] = ["", {}, false, 0];
+  form++;
+}
 /** What a box dragged on a page takes: "text", "picture", or nothing (null). */
 let selecting = null;
 
@@ -37,7 +43,7 @@ const notify = (message) => call("ui.notify", message).catch(() => {});
 /** Opens a new form for a kind (`KINDS[].id`) beside the tab. */
 export async function startCreating(id) {
   const kind = KINDS.find((k) => k.id === id);
-  [taken, sent, toldName, toldUnrecognized] = ["", {}, false, 0];
+  newForm();
   try {
     await call("homebrew.openDraft", kind.kind, {});
   } catch (e) {
@@ -57,7 +63,7 @@ export const stopSelecting = () => setSelecting(null);
 
 onContext((context) => {
   const kind = KINDS.find((k) => k.kind === context?.homebrew?.kind) ?? null;
-  if (!kind || kind !== open) [taken, sent, toldName, toldUnrecognized] = ["", {}, false, 0]; // a form closed, or another opened
+  if (!kind || kind !== open) newForm(); // a form closed, or another opened
   open = kind;
   selectButton.hidden = pageButton.hidden = documentButton.hidden = pictureButton.hidden = !open;
   $("reader").classList.toggle("creating", !!open); // the bar shows only these, the pages and zoom
@@ -74,8 +80,10 @@ async function textAt(doc, number, f) {
 async function take(number, f) {
   const doc = readerDoc();
   if (!doc || !open) return;
+  const mine = form;
   try {
-    await add(await textAt(doc, number, f));
+    const text = await textAt(doc, number, f);
+    if (form === mine) await add(text);
   } catch (e) {
     notify(`Couldn't add the text. ${e.message ?? e}`);
   }
@@ -85,11 +93,12 @@ async function take(number, f) {
 async function takeDocument() {
   const doc = readerDoc();
   if (!doc || !open) return;
+  const mine = form;
   documentButton.disabled = true;
   try {
     const pages = [];
-    for (let n = 1; n <= doc.numPages; n++) pages.push(await textAt(doc, n, { x0: 0, y0: 0, x1: 1, y1: 1 }));
-    await add(pages.filter(Boolean).join("\n\n"));
+    for (let n = 1; n <= doc.numPages && form === mine; n++) pages.push(await textAt(doc, n, { x0: 0, y0: 0, x1: 1, y1: 1 }));
+    if (form === mine) await add(pages.filter(Boolean).join("\n\n"));
   } catch (e) {
     notify(`Couldn't add the text. ${e.message ?? e}`);
   } finally {
@@ -123,8 +132,10 @@ async function add(text) {
 async function takePicture(number, f) {
   const doc = readerDoc();
   if (!doc || !open) return;
+  const mine = form;
   try {
-    await call("homebrew.setPicture", await regionPng(doc, number, f));
+    const picture = await regionPng(doc, number, f);
+    if (form === mine) await call("homebrew.setPicture", picture);
   } catch (e) {
     notify(`Couldn't use that as the picture. ${e.message ?? e}`);
   }

@@ -105,10 +105,10 @@ export async function openReader(b, startPage, direction) {
       aspects = Array(doc.numPages).fill(first.height / first.width);
       measureSizes(doc, b, signal).then((sizes) => sizes && !signal.aborted && reshape(sizes), () => {});
     }
-    if (signal.aborted) return;
+    if (signal.aborted) return doc.destroy();
   } catch (e) {
-    if (signal.aborted) return;
     doc?.destroy();
+    if (signal.aborted) return;
     status(`Couldn't do that. ${e.message ?? e}`, true);
     return;
   }

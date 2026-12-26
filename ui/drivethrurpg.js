@@ -305,15 +305,17 @@ async function run(folder, mode, applicationKey, { progress = () => {}, cancelle
   state.readAt = started;
 
   // Checksums of the files already at their paths, remembered while their size and date don't change.
-  const onDisk = new Map((await call("folders.scan", folder)).map((f) => [f.path, f]));
-  const wanted = plan(products, () => null).filter((s) => onDisk.has(s.path));
+  // By lower-case path: Windows and macOS keep a folder's first capitals, whatever DriveThruRPG writes later.
+  const byPath = (files) => new Map(files.map((f) => [f.path.toLowerCase(), f]));
+  const onDisk = byPath(await call("folders.scan", folder));
+  const wanted = plan(products, () => null).filter((s) => onDisk.has(s.path.toLowerCase()));
   const hashes = {};
   for (const [i, s] of wanted.entries()) {
     if (cancelled()) throw new Cancelled();
     progress({ stage: "files", done: i, total: wanted.length });
-    const { size, modified } = onDisk.get(s.path);
+    const { path, size, modified } = onDisk.get(s.path.toLowerCase());
     const known = state.hashes[s.path];
-    const md5 = known?.size === size && known?.modified === modified ? known.md5 : await call("folders.hash", folder, s.path);
+    const md5 = known?.size === size && known?.modified === modified ? known.md5 : await call("folders.hash", folder, path);
     // What it was downloaded for stays when the file changes (notes added to it), so it isn't replaced until
     // DriveThruRPG lists another version. A file without one (from the official app, or from before this was kept)
     // counts as the version listed now: a stamped copy never matches its listed checksum, so it would be replaced.
@@ -322,7 +324,7 @@ async function run(folder, mode, applicationKey, { progress = () => {}, cancelle
   state.hashes = hashes;
   const steps = plan(products, (path) => hashes[path] ?? null);
 
-  const report = { check: mode === "check", full, cancelled: false, products: products.length, files: steps.length, upToDate: 0, new: [], updated: [], failed: [], gone: gone([...onDisk.keys()], steps) };
+  const report = { check: mode === "check", full, cancelled: false, products: products.length, files: steps.length, upToDate: 0, new: [], updated: [], failed: [], gone: gone([...onDisk.values()].map((f) => f.path), steps) };
   const downloads = steps.filter((s) => s.step !== "upToDate");
   report.upToDate = steps.length - downloads.length;
   const downloaded = new Map(); // path → { md5, listed }
@@ -332,8 +334,11 @@ async function run(folder, mode, applicationKey, { progress = () => {}, cancelle
     // What was downloaded is kept even when the sync stops early (a refused key), so it isn't downloaded again. With
     // its new size and date; without them (the folder couldn't be read) its checksum is simply read again next time.
     if (downloaded.size) {
-      const after = new Map((await call("folders.scan", folder).catch(() => [])).map((f) => [f.path, f]));
-      for (const [path, d] of downloaded) state.hashes[path] = { size: after.get(path)?.size, modified: after.get(path)?.modified, ...d };
+      const after = byPath(await call("folders.scan", folder).catch(() => []));
+      for (const [path, d] of downloaded) {
+        const file = after.get(path.toLowerCase());
+        state.hashes[path] = { size: file?.size, modified: file?.modified, ...d };
+      }
     }
     await saveState(state);
   }

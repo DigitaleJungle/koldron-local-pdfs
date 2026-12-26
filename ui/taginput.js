@@ -1,6 +1,7 @@
 // The tag field of Edit details and Edit tags, as Masters Companion's TagInput (pdf-tag-simple's tag editor): tags as
-// removable chips, a field, and a list of tags already in use. Focusing or typing opens the list; ↑/↓ move through
-// it; Tab takes the highlighted (or first) one and stays in the field (with no list, Tab moves on); a comma adds the
+// removable chips, a field, and a list of tags already in use. Typing opens the list (or ↑/↓, which move through
+// it), focusing doesn't, and it closes once a tag is added; Tab takes the highlighted (or first) one and stays in
+// the field (with no list, Tab moves on); a comma adds the
 // highlighted one or what's typed; a click adds one; Escape closes only the list; Backspace on an empty field removes
 // the last tag; ← from the empty field reaches the chips' ✕ (out of the Tab order), where ←/→ move and Delete,
 // Backspace, Enter or Space removes; leaving the field adds what's typed; Enter adds what's typed, or with `onenter`
@@ -46,7 +47,13 @@ export function tagInput({ id, suggestions, onenter, placeholder = "Add a tag", 
     matches = suggest(all, tags, input.value);
     if (highlighted >= matches.length) highlighted = -1;
     const showing = open && matches.length > 0 && wrap.isConnected;
-    if (showing !== list.matches(":popover-open")) showing ? list.showPopover() : list.hidePopover();
+    if (showing !== list.matches(":popover-open")) {
+      showing ? list.showPopover() : list.hidePopover();
+      // Followed only while open: an AI run makes a field per PDF.
+      const listen = showing ? addEventListener : removeEventListener;
+      listen("scroll", follow, true);
+      listen("resize", follow);
+    }
     input.setAttribute("aria-expanded", String(showing));
     if (showing && highlighted >= 0) input.setAttribute("aria-activedescendant", `${id}-option-${highlighted}`);
     else input.removeAttribute("aria-activedescendant");
@@ -72,7 +79,9 @@ export function tagInput({ id, suggestions, onenter, placeholder = "Add a tag", 
     e.preventDefault(); // the field keeps focus (no blur), so the tag goes in
     add(matches[Number(li.dataset.index)]);
   });
-  list.addEventListener("mouseover", (e) => {
+  // Only a mouse that moves: a list opening under a resting one would highlight a tag nobody chose.
+  list.addEventListener("mousemove", (e) => {
+    if (!e.movementX && !e.movementY) return;
     const i = Number(lineAt(e)?.dataset.index ?? -1);
     if (i < 0 || i === highlighted) return;
     highlighted = i;
@@ -88,6 +97,7 @@ export function tagInput({ id, suggestions, onenter, placeholder = "Add a tag", 
 
   function add(raw) {
     input.value = "";
+    open = false;
     highlighted = -1;
     set(addTag(tags, raw ?? ""));
   }
@@ -127,8 +137,7 @@ export function tagInput({ id, suggestions, onenter, placeholder = "Add a tag", 
       maxHeight: `min(calc(8 * var(--control-height-sm)), ${Math.max(up ? above : below, 0)}px)`,
     });
   }
-  addEventListener("scroll", (e) => e.target !== list && showing() && place(), true);
-  addEventListener("resize", () => showing() && place());
+  const follow = (e) => e.target !== list && showing() && place();
 
   const pick = () => (highlighted >= 0 ? matches[highlighted] : undefined);
   const showing = () => list.matches(":popover-open");
@@ -137,7 +146,8 @@ export function tagInput({ id, suggestions, onenter, placeholder = "Add a tag", 
     if ((e.key === "ArrowDown" || e.key === "ArrowUp") && matches.length) {
       e.preventDefault();
       open = true;
-      highlighted = (highlighted + (e.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length;
+      if (e.key === "ArrowDown") highlighted = (highlighted + 1) % matches.length;
+      else highlighted = (highlighted > 0 ? highlighted : matches.length) - 1;
       renderList();
     } else if (e.key === "Tab" && !e.shiftKey && showing()) {
       e.preventDefault(); // stays in the field for the next tag
@@ -149,8 +159,6 @@ export function tagInput({ id, suggestions, onenter, placeholder = "Add a tag", 
       e.preventDefault(); // not the form's own submit: what's typed goes in first
       if (onenter) {
         add(input.value);
-        open = false;
-        renderList();
         onenter();
       } else add(pick() ?? input.value);
     } else if (e.key === "Escape" && showing()) {
@@ -166,12 +174,8 @@ export function tagInput({ id, suggestions, onenter, placeholder = "Add a tag", 
     }
   });
   input.addEventListener("input", () => {
-    open = true;
+    open = !!input.value.trim();
     highlighted = -1;
-    renderList();
-  });
-  input.addEventListener("focus", () => {
-    open = true;
     renderList();
   });
   // Leaving the field keeps what was typed as a tag, so Save doesn't lose it.

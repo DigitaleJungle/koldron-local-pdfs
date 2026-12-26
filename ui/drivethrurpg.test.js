@@ -106,6 +106,13 @@ describe("where files go and what a sync does", () => {
     expect(saved["drivethrurpg.json"].hashes["Pub/B/notes.pdf"]).toMatchObject({ md5: "edited", listed: "v1" });
   });
 
+  it("knows a file whose folder has other capitals on disk, and doesn't download it again", async () => {
+    const library = [{ orderProductId: 1, name: "B", publisher: "Kobold Press", files: [listed("a.pdf", "V1")] }];
+    fakeApp({ files: [{ path: "kobold press/B/a.pdf", size: 6, modified: 10 }], state: { library: [], readAt: 0, hashes: {} }, library });
+    const report = await sync("f", "full");
+    expect([report.upToDate, report.new.length, report.updated.length, report.gone]).toEqual([1, 0, 0, []]);
+  });
+
   it("won't run while another sync runs, and keeps what it downloaded when the key is refused partway", async () => {
     const library = [{ orderProductId: 1, name: "B", publisher: "Pub", files: [listed("a.pdf", "A"), listed("b.pdf", "B", 1)] }];
     fakeApp({ files: [], state: { library: [], readAt: 0, hashes: {} }, library, running: { at: Date.now() } });

@@ -2,7 +2,7 @@
 // tab. Folders are added and removed, backups made and the trash emptied in Settings → Library (settings.js); the
 // files are never changed. The reader is a history step (ui.navigate), so the app's Back returns to the grid.
 import { call, onContext, useTheme } from "./koldron.js";
-import { NO_FILTERS, compareNames, listedTags, passes, sortPdfs, startsDescending, tagCounts, tagCountsInView } from "./filters.js";
+import { NO_FILTERS, SORTS, compareNames, listedTags, passes, sortPdfs, startsDescending, tagCounts, tagCountsInView } from "./filters.js";
 import { rangeSelector } from "./rangeSelect.js";
 import { shownEntries } from "./reading.js";
 import { tagsOn } from "./tags.js";
@@ -825,7 +825,7 @@ async function init() {
   await useTheme();
   await load();
   const sort = view("sort", null);
-  if (["name", "added", "favourites"].includes(sort?.key)) ui.sort = { key: sort.key, descending: !!sort.descending };
+  if (SORTS.includes(sort?.key)) ui.sort = { key: sort.key, descending: !!sort.descending };
   $("loading").hidden = true;
   $("toolbar").hidden = false;
   refresh();

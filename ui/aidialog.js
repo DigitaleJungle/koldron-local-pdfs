@@ -2,10 +2,10 @@
 // (a few at a time), check and edit the results, then apply them. A PDF's failure stays on its card; a failure for the
 // whole run (no key, a daily limit, not signed in…) stops it.
 import { call } from "./koldron.js";
-import { HYBRID_STEPS, METHODS, METHOD_NAMES, anything, applied, prompt, suggestion, taggingOf, wanted } from "./ai.js";
+import { HYBRID_STEPS, METHODS, METHOD_NAMES, allowedFill, anything, applied, prompt, suggestion, taggingOf, wanted } from "./ai.js";
 import { RunError, ask, prepare } from "./aicontent.js";
 import { tagInput } from "./taginput.js";
-import { ICONS, el, icon, plural, save, setView, store, tagMany, update, view } from "./store.js";
+import { ICONS, el, icon, plural, setView, store, tagMany, update, view } from "./store.js";
 
 /** Kolly's state (`{ provider, model, ready, … }`); rejects when Kolly isn't there (not installed, or turned off). */
 export const kollyStatus = () => call("addons.request", "kolly-ai", { type: "status" });
@@ -37,9 +37,11 @@ let provider = "";
 let timer = null;
 
 const fill = () => remembered.fill;
+const onlyVocabulary = () => !!chosenPrompt()?.vocabularyOnly;
+const runFill = () => allowedFill(fill(), vocabulary, onlyVocabulary());
 const allScopes = () => (retry.length ? [{ id: "failed", label: `Failed last time (${count.format(retry.length)})`, books: retry }, ...scopes] : scopes);
 const books = () => allScopes().find((s) => s.id === scopeId)?.books ?? [];
-const toDo = () => books().filter((b) => anything(wanted(b, fill(), tagging.skipWithTags)));
+const toDo = () => books().filter((b) => anything(wanted(b, runFill(), tagging.skipWithTags)));
 const anyFill = () => Object.values(fill()).some(Boolean);
 const remember = () => setView("ai", remembered);
 
@@ -47,7 +49,10 @@ const remember = () => setView("ai", remembered);
 function promptChoice() {
   const extra = remembered.extra.trim();
   if (!extra) return "";
-  const at = tagging.prompts.findIndex((p) => p.text.trim() === extra);
+  const same = (p) => p.text.trim() === extra;
+  // Two prompts can have the same instructions: the one picked last then.
+  const picked = tagging.prompts.findIndex((p) => same(p) && p.name === remembered.prompt);
+  const at = picked >= 0 ? picked : tagging.prompts.findIndex(same);
   return at >= 0 ? String(at) : "own";
 }
 const chosenPrompt = () => tagging.prompts[Number(promptChoice())] ?? null;
@@ -118,6 +123,7 @@ function buildOptions() {
   promptSelect.onchange = () => {
     const p = tagging.prompts[Number(promptSelect.value)];
     remembered.extra = promptSelect.value === "" ? "" : (p?.text ?? remembered.extra);
+    remembered.prompt = p?.name;
     extra.value = remembered.extra;
     promptName.value = p?.name ?? "";
     vocabulary = [...(p?.vocabulary ?? [])];
@@ -164,7 +170,8 @@ function buildOptions() {
     const prompts = saved.prompts.some(same) ? saved.prompts.map((p) => (same(p) ? next : p)) : [...saved.prompts, next];
     tagging = { ...saved, prompts };
     store.data.tagging = tagging;
-    save();
+    remembered.prompt = name;
+    remember(); // saves the prompts too
     nameRow.hidden = true;
     saveOpen.setAttribute("aria-expanded", "false");
     saveOpen.focus();
@@ -235,12 +242,13 @@ function renderOptionsState() {
   const notes = [choice === "own" ? "Instructions" : "", f.tags && vocabulary.length ? `Tags (${count.format(vocabulary.length)})` : ""].filter(Boolean);
   o.summary.textContent = `Advanced${notes.length ? ` · ${notes.join(" · ")}` : ""}`;
   o.vocabularyBox.hidden = !f.tags;
-  o.vocabularyLabel.textContent = chosenPrompt()?.vocabularyOnly && vocabulary.length ? "Allowed tags" : "Preferred tags";
+  o.vocabularyLabel.textContent = onlyVocabulary() ? "Allowed tags" : "Preferred tags";
   o.replaces.hidden = !(f.name || f.short || f.description);
   const n = anyFill() ? toDo().length : 0;
   const skipped = anyFill() ? books().length - n : 0;
-  o.toDoLine.hidden = !skipped;
-  o.toDoLine.textContent = `${count.format(skipped)} skipped: they already have enough tags`;
+  const noTags = f.tags && !runFill().tags;
+  o.toDoLine.hidden = !skipped && !noTags;
+  o.toDoLine.textContent = noTags ? "No tags: only the vocabulary's are allowed, and it's empty" : `${count.format(skipped)} skipped: they already have enough tags`;
   o.startButton.textContent = `Start · ${count.format(n)}`;
   o.startButton.disabled = !n;
   o.errorLine.textContent = error ?? "";
@@ -422,22 +430,24 @@ function finish() {
 
 async function start() {
   error = null;
+  const mine = ++run; // before the wait: closing the dialog or a second click ends this start
   let kolly;
   try {
     kolly = await kollyStatus();
   } catch (e) {
+    if (run !== mine) return;
     error = `Kolly didn't answer. ${e.message ?? e}`;
     return renderOptionsState();
   }
+  if (run !== mine) return;
   provider = kolly.provider;
-  const mine = ++run;
   rows = toDo().map(makeRow);
   phase = "running";
   runError = null;
   buildRun();
   r.stop.focus();
   timer = setInterval(() => run === mine && phase === "running" && rows.forEach((x) => x.status === "working" && x.render()), 1000);
-  const settings = { fill: { ...fill() }, method, vocabulary: [...vocabulary], onlyVocabulary: !!chosenPrompt()?.vocabularyOnly, extra: remembered.extra, applyNow: remembered.applyNow, tagging, inUse: allTags };
+  const settings = { fill: runFill(), method, vocabulary: [...vocabulary], onlyVocabulary: onlyVocabulary(), extra: remembered.extra, applyNow: remembered.applyNow, tagging, inUse: allTags };
   // The Gemini free tier takes one PDF at a time; the others a few at once.
   const together = provider === "gemini_free" ? 1 : 4;
   let next = 0;
@@ -466,7 +476,6 @@ async function doOne(row, s, mine) {
     row.status = "failed";
     row.error = String(e?.message ?? e);
   };
-  const onlyVocabulary = s.onlyVocabulary && s.vocabulary.length > 0;
   const hybrid = s.method === "hybrid";
   // Hybrid: a step that fails for this PDF (too little text, a file too large or refused, an answer that can't be
   // read) hands over to the next; the last one's failure is the PDF's.
@@ -478,9 +487,9 @@ async function doOne(row, s, mine) {
       const result = async (textPages) => {
         row.stage = { step: "asking", textPages };
         row.render();
-        const text = prompt({ fileName: book.path.split("/").pop(), vocabulary: s.vocabulary, onlyVocabulary, maxTags: s.tagging.maxTags, note: content.note, want, extra: s.extra, textPages });
+        const text = prompt({ fileName: book.path.split("/").pop(), vocabulary: s.vocabulary, onlyVocabulary: s.onlyVocabulary, maxTags: s.tagging.maxTags, note: content.note, want, extra: s.extra, textPages });
         const answer = await ask(text, content.parts);
-        return suggestion(textPages ? await content.keep(answer) : answer, want, { vocabulary: s.vocabulary, inUse: s.inUse, onlyVocabulary, maxTags: s.tagging.maxTags });
+        return suggestion(textPages ? await content.keep(answer) : answer, want, { vocabulary: s.vocabulary, inUse: s.inUse, onlyVocabulary: s.onlyVocabulary, maxTags: s.tagging.maxTags });
       };
       // Writing out the text may be too much for one answer, or refused: then once more without it.
       const found = await result(content.textPages).catch((e) => {

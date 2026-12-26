@@ -35,6 +35,7 @@ function changed() {
 onSettings(async (action) => {
   if (action === "discard") {
     for (const f of added) await call("folders.remove", f.id).catch(() => {}); // only a folder it may still read
+    if (added.length) await load(); // the tab hides again when these were the only folders
   } else {
     await load(); // the latest saved details: another panel may have saved since this one opened
     for (const id of removed) await removeFolder(id);
@@ -67,6 +68,14 @@ store.onProgress = () => renderFolders();
 
 /** Runs an action with the buttons off, showing its error. */
 const busy = (action, errorId = "error") => withControlsOff(action, (e) => showError(errorId, e), "button, select").finally(render);
+
+/** An action that saves, on the latest saved details: the Integrations panel (a sync's scan) saves them whole too. */
+const fresh = (action, errorId) =>
+  busy(async () => {
+    await load();
+    store.folders = store.folders.filter((f) => !added.some((a) => a.id === f.id)); // listed apart until Save
+    await action();
+  }, errorId);
 
 function render() {
   $("start-reading").checked = startDraft ?? store.data.startScreen !== false;
@@ -231,21 +240,18 @@ function renderTrash() {
     ...trashed.map((b) => {
       const restore = el("button", { type: "button", className: "btn btn-small", textContent: "Restore" });
       restore.setAttribute("aria-label", `Restore ${b.name}`);
-      restore.onclick = () => {
-        setTrashed([b.key], false);
-        render();
-      };
+      restore.onclick = () => fresh(() => setTrashed([b.key], false));
       return el("li", { className: "settings-folder" }, el("span", { className: "grow", textContent: b.name }), restore);
     }),
   );
 }
-$("restore-all").onclick = () => {
-  setTrashed(
-    store.books.filter((b) => b.trashed).map((b) => b.key),
-    false,
+$("restore-all").onclick = () =>
+  fresh(() =>
+    setTrashed(
+      store.books.filter((b) => b.trashed).map((b) => b.key),
+      false,
+    ),
   );
-  render();
-};
 
 // --- Backup -------------------------------------------------------------------------------------------------------
 
@@ -262,7 +268,14 @@ function renderImport() {
     ...plan.missing.map((folder) => {
       const add = el("button", { type: "button", className: "btn btn-small", textContent: "Add folder…" });
       add.setAttribute("aria-label", `Add folder ${baseName(folder)}…`);
-      add.onclick = () => busy(addFolder, "backup-error");
+      add.onclick = () =>
+        fresh(async () => {
+          const f = await addFolder();
+          if (!f) return;
+          added = added.filter((a) => a.id !== f.id); // it's in now, whatever Cancel takes back
+          removed.delete(f.id);
+          changed();
+        }, "backup-error");
       return el("li", { className: "settings-folder" }, icon(ICONS.folder), el("span", { className: "grow", textContent: folder }), add);
     }),
   );
@@ -276,14 +289,14 @@ $("add-folder").onclick = () =>
     if (!store.folders.some((x) => x.id === f.id) && !added.some((x) => x.id === f.id)) added.push(f);
     changed();
   });
-$("scan").onclick = () => busy(scan);
+$("scan").onclick = () => fresh(scan);
 $("export").onclick = () =>
   busy(async () => {
     $("backup-status").textContent = "";
     if (await exportBackup()) $("backup-status").textContent = `Exported ${plural(store.books.length, "PDF")} and ${plural(store.folders.length, "folder")}.`;
   }, "backup-error");
 $("import").onclick = async () => {
-  await busy(async () => {
+  await fresh(async () => {
     $("backup-status").textContent = "";
     pendingImport = await readBackup();
     // Which of the backup's PDFs are on disk: the folders are read now, and every PDF found joins the catalog.
@@ -297,7 +310,7 @@ $("import-cancel").onclick = () => {
   $("import").focus();
 };
 $("import-apply").onclick = () =>
-  busy(async () => {
+  fresh(async () => {
     if (!pendingImport) return;
     if (store.loadFailed) throw new Error("The saved details couldn't be read, so nothing is replaced.");
     const plan = await importBackup(pendingImport);

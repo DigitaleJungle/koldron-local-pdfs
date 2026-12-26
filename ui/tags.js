@@ -1,5 +1,5 @@
 // Tag rules shared by the tag fields, Edit tags and backups, as Masters Companion's. Pure, tested in tags.test.js.
-import { compareNames } from "./filters.js";
+import { compareNames, tagCounts } from "./filters.js";
 
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -35,7 +35,5 @@ export function applyTags(tags, add, remove) {
 
 /** The tags on these PDFs, each with how many have it, alphabetical: `[[tag, count]]`. */
 export function tagsOn(books) {
-  const count = new Map();
-  for (const tag of books.flatMap((b) => b.tags)) count.set(tag, (count.get(tag) ?? 0) + 1);
-  return [...count].sort((a, b) => compareNames(a[0], b[0]));
+  return tagCounts(books).map(({ tag, count }) => [tag, count]).sort((a, b) => compareNames(a[0], b[0]));
 }

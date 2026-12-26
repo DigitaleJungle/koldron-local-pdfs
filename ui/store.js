@@ -54,6 +54,7 @@ let saveFailed = null;
 // most saves (view, sort, favourites) don't change what search finds.
 let lastPublished = null;
 export function publishSearch() {
+  if (store.foldersFailed) return Promise.resolve(); // the PDFs aren't gone, only not known here
   const entries = searchEntries(store.books, fileId);
   const text = JSON.stringify(entries);
   if (text === lastPublished) return Promise.resolve();
@@ -192,14 +193,15 @@ export async function scan() {
   try {
     await readFolders();
     store.onProgress();
+    // Before the covers, which can take minutes: it may save, and another panel may have saved by then.
+    await dropStaleText().catch((e) => console.error("Couldn't clean up kept texts:", e));
     await makeCovers(store.books, (done, total) => {
       store.scanning = { done, total };
       store.onProgress();
     });
-    // Covers of PDFs no longer here go.
+    // Covers of PDFs no longer here go (not when the folders couldn't be listed).
     const ids = new Set(store.books.map(fileId));
-    await deleteStored(staleCovers([...(await storedNames())].map((name) => ({ name })), ids)).catch(() => {});
-    await dropStaleText().catch((e) => console.error("Couldn't clean up kept texts:", e));
+    if (!store.foldersFailed) await deleteStored(staleCovers([...(await storedNames())].map((name) => ({ name })), ids)).catch(() => {});
   } finally {
     store.scanning = null;
     store.onProgress();

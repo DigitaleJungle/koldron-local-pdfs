@@ -82,7 +82,10 @@ async function runSync(mode) {
   if (!report) return;
   $("drpg-report").replaceChildren(...reportParts(report));
   $("drpg-report").hidden = false;
-  if (!report.check && report.new.length + report.updated.length) await scan().catch(showError);
+  if (!report.check && report.new.length + report.updated.length) {
+    await load(); // the Library panel may have saved since (an import, a restored PDF)
+    await scan().catch(showError);
+  }
   renderSync();
 }
 

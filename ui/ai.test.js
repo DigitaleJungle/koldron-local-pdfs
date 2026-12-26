@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applied, conformTags, pagesTextPrompt, prompt, promptProblem, readAnswer, suggestion, taggingOf, textNote, tooLittleText, wanted, MAX_TEXT_CHARS } from "./ai.js";
+import { allowedFill, applied, conformTags, pagesTextPrompt, prompt, promptProblem, readAnswer, suggestion, taggingOf, textNote, tooLittleText, wanted, MAX_TEXT_CHARS } from "./ai.js";
 
 const TAGS = { tags: true, name: false, short: false, description: false };
 const ALL = { tags: true, name: true, short: true, description: true };
@@ -54,6 +54,12 @@ describe("Kolly AI's prompt", () => {
     expect(note.length).toBeLessThan(MAX_TEXT_CHARS + 100);
   });
 
+  it("asks for no tags when only an empty vocabulary's are allowed", () => {
+    expect(allowedFill(ALL, [], true)).toEqual({ ...ALL, tags: false });
+    expect(allowedFill(ALL, ["Maps"], true).tags).toBe(true);
+    expect(allowedFill(ALL, [], false).tags).toBe(true);
+  });
+
   it("leaves tags out for a PDF that has enough", () => {
     const fill = { tags: true, name: false, short: false, description: false };
     expect(wanted({ tags: ["a", "b"] }, fill, 2).tags).toBe(false);
@@ -81,7 +87,7 @@ describe("reading the AI's answer", () => {
   it("gives tags the spelling of the vocabulary, then of tags in use, and drops others with only the vocabulary", () => {
     expect(conformTags(["MAPS", "lore", "élfes", "Undead", "dragons", "Maps"], ["Maps", "Dragons"], ["Lore", "maps", "Élfes"], false)).toEqual(["Maps", "Lore", "Élfes", "Undead", "Dragons"]);
     expect(conformTags(["maps", "Undead", "lore"], ["Maps", "Dragons"], ["Lore"], true)).toEqual(["Maps"]);
-    expect(conformTags(["Undead"], [], [], true)).toEqual(["Undead"]);
+    expect(conformTags(["Undead"], [], ["Undead"], true)).toEqual([]);
   });
 
   it("cuts to the maximum after dropping tags outside the vocabulary", () => {

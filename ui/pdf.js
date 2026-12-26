@@ -79,16 +79,14 @@ export async function openPdf(book) {
 }
 
 /** Draws page `number` (from 1) `width` pixels wide as a JPEG. */
-export async function renderJpeg(doc, number, width, signal) {
+export async function renderJpeg(doc, number, width) {
   const page = await doc.getPage(number);
   const base = page.getViewport({ scale: 1 });
   const viewport = page.getViewport({ scale: width / base.width });
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(viewport.width);
   canvas.height = Math.ceil(viewport.height);
-  const task = page.render({ canvasContext: canvas.getContext("2d"), viewport });
-  signal?.addEventListener("abort", () => task.cancel());
-  await task.promise;
+  await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
   return new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error("Couldn't draw the page."))), "image/jpeg", 0.85));
 }
 

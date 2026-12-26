@@ -24,7 +24,7 @@ describe("tags", () => {
   });
 
   it("lists the tags on the selected PDFs with how many have each", () => {
-    expect(tagsOn([{ tags: ["b", "a"] }, { tags: ["a"] }, { tags: [] }])).toEqual([
+    expect(tagsOn([{ tags: ["b", "a"] }, { tags: ["A"] }, { tags: [] }])).toEqual([
       ["a", 2],
       ["b", 1],
     ]);
