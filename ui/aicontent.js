@@ -2,9 +2,11 @@
 // with pdf.js and folders.read: the text, the file, or the pages read by the AI as text. And asking Kolly.
 // `report(step)` says what's going on.
 import { call } from "./koldron.js";
-import { MAX_TEXT_CHARS, pagesTextPrompt, textNote, tooLittleText } from "./ai.js";
+import { PDF_TEXT_PAGES, pagesTextPrompt, textNote, tooLittleText } from "./ai.js";
 import { readRange } from "./data.js";
 import { openPdf, renderJpeg } from "./pdf.js";
+import { aiText, loadText, promptText, saveText, splitPages, splitTextAnswer, textFile } from "./pdftext.js";
+import { md5Of } from "./store.js";
 
 /** Pages are sent this wide to be read as text: body text must be readable. */
 const PAGE_WIDTH = 1400;
@@ -49,59 +51,108 @@ async function withPdf(book, use) {
   }
 }
 
-/** The PDF's text layer, up to MAX_TEXT_CHARS, and how many pages that took. */
-function readText(book, stopped) {
-  return withPdf(book, async (doc) => {
-    let text = "";
-    let pages = 0;
-    for (let i = 1; i <= doc.numPages && text.length <= MAX_TEXT_CHARS && !stopped(); i++) {
-      const content = await (await doc.getPage(i)).getTextContent();
-      text += `${content.items.map((item) => item.str ?? "").join(" ")}\n`;
-      pages = i;
-    }
-    return { text, pages };
-  });
+/** The PDF's text, up to what a prompt takes, and how many pages that took: as the AI read it before (`byAi`), else its
+ *  text layer. Pages read now are kept. */
+async function readText(book, stopped) {
+  const name = textFile(await md5Of(book), book.size);
+  const kept = await loadText(name);
+  const read = aiText(kept);
+  if (read) return { ...read, byAi: true };
+  if (!promptText(kept.layer, kept.total)) {
+    await withPdf(book, async (doc) => {
+      kept.total = doc.numPages;
+      for (let i = 0; i < kept.total && !promptText(kept.layer, kept.total) && !stopped(); i++) {
+        if (kept.layer[i] != null) continue;
+        const content = await (await doc.getPage(i + 1)).getTextContent();
+        kept.layer[i] = content.items.map((item) => item.str ?? "").join(" ");
+      }
+    });
+    await saveText(name, kept);
+  }
+  const layer = promptText(kept.layer, kept.total);
+  if (!layer) throw new Error("Stopped.");
+  return layer;
 }
 
-/** Every page rendered and sent to the AI in batches, each answered with its text; the texts joined in page order. */
-function readPages(book, report, stopped) {
-  return withPdf(book, async (doc) => {
-    const total = doc.numPages;
-    let text = "";
-    let batch = [];
-    let size = 0;
-    let from = 1;
-    const send = async (to) => {
-      report({ step: "reading", from, to, total });
-      text += `${(await ask(pagesTextPrompt(from, to), batch)).trim()}\n`;
-      [batch, size, from] = [[], 0, to + 1];
+/** The pages rendered and sent to the AI in batches, each answered with its text, up to what a prompt takes; the texts
+ *  joined in page order. Each batch is kept as it comes in, so a later run goes on from there. */
+async function readPages(book, report, stopped) {
+  const name = textFile(await md5Of(book), book.size);
+  const kept = await loadText(name);
+  const enough = () => promptText(kept.ai, kept.total);
+  if (!enough()) {
+    await withPdf(book, async (doc) => {
+      const total = (kept.total = doc.numPages);
+      let batch = [];
+      let size = 0;
+      const send = async (to) => {
+        if (!batch.length) return;
+        const from = to - batch.length + 1;
+        report({ step: "reading", from, to, total });
+        const answer = await ask(pagesTextPrompt(from, to), batch);
+        [batch, size] = [[], 0];
+        if (!answer.trim()) return; // nothing read: not kept, so another run tries these pages again (blank pages are kept)
+        splitPages(answer, from, to).forEach((text, i) => (kept.ai[from - 1 + i] = text));
+        await saveText(name, kept);
+      };
+      for (let i = 1; i <= total && !stopped(); i++) {
+        if (kept.ai[i - 1] != null) {
+          await send(i - 1);
+          continue;
+        }
+        report({ step: "pages", done: i, total });
+        const image = await base64(await renderJpeg(doc, i, PAGE_WIDTH));
+        if (image.length > MAX_BATCH_BYTES) throw new Error(`Page ${i} is too large to send as an image.`);
+        if (batch.length === BATCH_PAGES || size + image.length > MAX_BATCH_BYTES) {
+          await send(i - 1);
+          if (enough()) return;
+        }
+        batch.push({ image, detail: "high" });
+        size += image.length;
+      }
+      if (!stopped()) await send(total);
+    });
+  }
+  return enough()?.text ?? Array.from(kept.ai, (text) => text ?? "").join("\n");
+}
+
+/** What to ask the AI to write out along with a PDF file, for a PDF without (enough) text: `{ textPages, keep(answer) }`,
+ *  `keep` keeps the text and gives the answer without it. Nothing when there's text already, or it can't be told. */
+async function textToAsk(book, stopped) {
+  try {
+    const { text, pages, byAi } = await readText(book, stopped);
+    if (byAi || !tooLittleText(text, pages)) return {};
+    const name = textFile(await md5Of(book), book.size);
+    const textPages = Math.min((await loadText(name)).total, PDF_TEXT_PAGES);
+    return {
+      textPages,
+      async keep(full) {
+        const { answer, pages: texts } = splitTextAnswer(full, textPages);
+        if (texts.length) {
+          const kept = await loadText(name);
+          texts.forEach((t, i) => (kept.ai[i] ??= t));
+          await saveText(name, kept);
+        }
+        return answer;
+      },
     };
-    // shortcut: stops once there's more text than a prompt takes (MAX_TEXT_CHARS); read every page once the text is
-    // kept for search (TODO.md, section 2).
-    for (let i = 1; i <= total && text.length <= MAX_TEXT_CHARS && !stopped(); i++) {
-      report({ step: "pages", done: i, total });
-      const image = await base64(await renderJpeg(doc, i, PAGE_WIDTH));
-      if (image.length > MAX_BATCH_BYTES) throw new Error(`Page ${i} is too large to send as an image.`);
-      if (batch.length && (batch.length === BATCH_PAGES || size + image.length > MAX_BATCH_BYTES)) await send(i - 1);
-      batch.push({ image, detail: "high" });
-      size += image.length;
-    }
-    if (batch.length && !stopped()) await send(from + batch.length - 1);
-    return text;
-  });
+  } catch (e) {
+    console.error("Couldn't tell whether the PDF has text:", e);
+    return {}; // the AI may still read the file
+  }
 }
 
 /** `{ note, parts }` for Kolly's ask for one step (`filename`, `text`, `pdf` or `pages`): `parts` holds `{ pdf,
- *  fileName }` (base64). Throws this PDF's failure, or a RunError. `hybrid`: a step of Hybrid, which takes too little
+ *  fileName }` (base64); for `pdf` also what textToAsk gives. Throws this PDF's failure, or a RunError. `hybrid`: a step of Hybrid, which takes too little
  *  text as a failure. `stopped()` ends the work early (Stop). */
 export async function prepare(step, book, report, stopped = () => false, hybrid = false) {
   if (step === "filename") return { note: "", parts: [] };
   if (book.offline) throw new Error("Its folder can't be read.");
   if (step === "text") {
     report({ step: "text" });
-    const { text, pages } = await readText(book, stopped);
-    if (hybrid && tooLittleText(text, pages)) throw new Error("This PDF has too little text: it's probably scanned.");
-    return { note: textNote(text), parts: [] };
+    const { text, pages, byAi, partial } = await readText(book, stopped);
+    if (hybrid && !byAi && tooLittleText(text, pages)) throw new Error("This PDF has too little text: it's probably scanned.");
+    return { note: textNote(text, partial), parts: [] };
   }
   if (step === "pdf") {
     report({ step: "file" });
@@ -110,7 +161,7 @@ export async function prepare(step, book, report, stopped = () => false, hybrid 
       throw new Error(`This PDF is too large to send (${mb(book.size)} MB, at most ${mb(MAX_PDF_BYTES)} MB). Use "Text only" or "Hybrid" for it.`);
     }
     const bytes = await readRange((start, length) => call("folders.read", book.folder, book.path, start, length), 0, book.size);
-    return { note: "The PDF file itself is attached.\n", parts: [{ pdf: await base64(bytes), fileName: book.path.split("/").pop() }] };
+    return { note: "The PDF file itself is attached.\n", parts: [{ pdf: await base64(bytes), fileName: book.path.split("/").pop() }], ...(await textToAsk(book, stopped)) };
   }
   if (step === "pages") {
     const text = await readPages(book, report, stopped);

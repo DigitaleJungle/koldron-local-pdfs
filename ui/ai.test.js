@@ -33,6 +33,15 @@ describe("Kolly AI's prompt", () => {
     expect(strict).toContain("up to 3");
   });
 
+  it("asks for the JSON first and then the PDF's text, only when wanted", () => {
+    const p = ask({ textPages: 20 });
+    expect(p).toContain("Start your answer with a JSON array of strings");
+    expect(p).not.toContain("ONLY a JSON");
+    expect(p.indexOf("pages 1 to 20 of the attached PDF")).toBeGreaterThan(p.indexOf("JSON array"));
+    expect(ask({})).toContain("Respond with ONLY a JSON array of strings, nothing else.");
+    expect(ask({})).not.toContain("--- Page");
+  });
+
   it("asks for a batch of pages as text, cuts long text and refuses a scan", () => {
     expect(pagesTextPrompt(11, 20)).toContain("pages 11 to 20 of a PDF");
     // Hybrid: too little text per page counts as a scan, even with some text (a typed cover on a scanned book).

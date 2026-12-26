@@ -5,6 +5,7 @@ import { EMPTY, applyImport, forgetFolder, fromSaved, merge, migrate, parseBacku
 import { bookmark, record } from "./reading.js";
 import { applyTags, cleanTags } from "./tags.js";
 import { fileId, staleCovers } from "./pagecache.js";
+import { textFileOf } from "./pdftext.js";
 import { deleteStored, makeCovers, setCacheLimit, storedNames } from "./pdf.js";
 
 export const store = {
@@ -18,6 +19,8 @@ export const store = {
   scanning: null,
   /** The saved details couldn't be read: nothing is saved over them, so they may still be recovered. */
   loadFailed: false,
+  /** The folders couldn't be listed: their PDFs aren't gone, only not known here. */
+  foldersFailed: false,
   /** Shows an error (each page sets its own). */
   onError: (e) => console.error(e),
   /** Called when the scan's progress changes. */
@@ -148,10 +151,12 @@ export async function load() {
     store.onError(e);
   }
   setCacheLimit(store.data.pageCacheMb);
+  store.foldersFailed = false;
   try {
     store.folders = await call("folders.list");
     showTab(); // not on a failed read: that would hide the tab though nothing is gone
   } catch (e) {
+    store.foldersFailed = true;
     store.onError(e);
   }
   // Only Scan folders reads the folders: here the PDFs show as the last scan left them.
@@ -194,9 +199,45 @@ export async function scan() {
     // Covers of PDFs no longer here go.
     const ids = new Set(store.books.map(fileId));
     await deleteStored(staleCovers([...(await storedNames())].map((name) => ({ name })), ids)).catch(() => {});
+    await dropStaleText().catch((e) => console.error("Couldn't clean up kept texts:", e));
   } finally {
     store.scanning = null;
     store.onProgress();
+  }
+}
+
+/** The PDF's MD5 as last computed; null when it changed since, or never was. */
+function knownMd5(book) {
+  const hash = store.data.books[book.key]?.hash;
+  return hash?.size === book.size && hash.modified === book.modified ? hash.md5 : null;
+}
+
+/** The PDF's MD5, remembered while its size and modified time don't change. */
+export async function md5Of(book) {
+  const known = knownMd5(book);
+  if (known) return known;
+  const md5 = await call("folders.hash", book.folder, book.path);
+  update(book.key, { hash: { md5, size: book.size, modified: book.modified } });
+  return md5;
+}
+
+/** Whether a kept text's PDF is still here, maybe moved: a PDF of its size is hashed to know. One that can't be read
+ *  now may be it. */
+async function stillHere({ md5, size }) {
+  for (const book of store.books.filter((b) => b.size === size)) {
+    const known = knownMd5(book);
+    if (known === md5 || (!known && book.offline)) return true;
+    if (!known && (await md5Of(book).catch(() => md5)) === md5) return true;
+  }
+  return false;
+}
+
+/** Removes the kept texts of PDFs that are gone or changed. */
+async function dropStaleText() {
+  if (store.loadFailed || store.foldersFailed) return; // not every PDF is known: AI-read text costs requests to make again
+  for (const { name } of await call("storage.listFiles")) {
+    const text = textFileOf(name);
+    if (text && !(await stillHere(text))) await call("storage.deleteFile", name);
   }
 }
 

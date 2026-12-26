@@ -51,13 +51,13 @@ export const anything = (want) => want.tags || anyText(want);
 /** At most this many characters of a PDF's text: about 25,000 tokens, enough to tag and describe. */
 export const MAX_TEXT_CHARS = 100_000;
 
-/** The prompt's note with the PDF's text, cut at MAX_TEXT_CHARS; throws when there's (almost) none, as in a scan. */
-export function textNote(text) {
+/** The prompt's note with the PDF's text (`partial`: not of every page), cut at MAX_TEXT_CHARS; throws when there's (almost) none, as in a scan. */
+export function textNote(text, partial = false) {
   if (text.replace(/\s/g, "").length < 50) {
     throw new Error('This PDF has (almost) no text: it\'s probably scanned. Use "Hybrid" or "Full PDF" for it.');
   }
   const chars = [...text];
-  const cut = chars.length > MAX_TEXT_CHARS;
+  const cut = partial || chars.length > MAX_TEXT_CHARS;
   return `Text from the PDF${cut ? " (first part only)" : ""}:\n<<<\n${chars.slice(0, MAX_TEXT_CHARS).join("").trimEnd()}\n>>>\n`;
 }
 
@@ -68,19 +68,25 @@ export const MIN_CHARS_PER_PAGE = 100;
 /** Whether text read from `pages` pages is too little for Hybrid to use. */
 export const tooLittleText = (text, pages) => text.replace(/\s/g, "").length < MIN_CHARS_PER_PAGE * Math.max(pages, 1);
 
+/** With the PDF file, the AI writes out at most this many pages: the app stops a request after 5 minutes. */
+export const PDF_TEXT_PAGES = 20;
+/** The line that ends the text, so a cut-off answer shows. */
+export const TEXT_END = "--- End ---";
+
 /** Hybrid's last step: the prompt that has a batch of page images, pages `from` to `to`, written out as text. */
 export function pagesTextPrompt(from, to) {
   return [
     `The attached images are pages ${from} to ${to} of a PDF, in order.`,
-    "Write out all the text on them in reading order, as plain text. Start each page with a line \"--- Page N ---\" (its page number).",
+    "Write out all the text on them in reading order, as plain text. Start each page, also one without text, with a line \"--- Page N ---\".",
+    `N is the page's place in the PDF (${from} for the first image), not a number printed on the page.`,
     "Reply with only that text: no comments, no summary.",
   ].join("\n");
 }
 
 /** The prompt for one PDF, as pdf-tag-simple's: what to fill in, the rules, the user's extra instructions, and the
- *  answer's format (a JSON array of tags, or a JSON object when there's more than tags). */
-export function prompt({ fileName, vocabulary, onlyVocabulary, maxTags, note, want, extra }) {
-
+ *  answer's format (a JSON array of tags, or a JSON object when there's more than tags). `textPages`: how many pages of
+ *  the attached PDF to write out after that, 0 for none. */
+export function prompt({ fileName, vocabulary, onlyVocabulary, maxTags, note, want, extra, textPages = 0 }) {
   const tasks = [];
   const rules = [];
   if (want.tags) {
@@ -110,6 +116,7 @@ export function prompt({ fileName, vocabulary, onlyVocabulary, maxTags, note, wa
     rules.push(`- Descriptions: only state what you can tell from ${source}. Don't invent specific details such as authors, dates or plot points. If the content is unclear, keep it general.`);
   }
 
+  const [start, end] = textPages ? ["Start your answer with", "then the text asked for below"] : ["Respond with ONLY", "nothing else"];
   let output;
   if (anyText(want)) {
     const keys = [];
@@ -121,9 +128,17 @@ export function prompt({ fileName, vocabulary, onlyVocabulary, maxTags, note, wa
       keys.push('"description" (string)'),
         (example.description =
           "This adventure takes a party of new characters from a town to a lost mine. It includes maps, encounters and a cast of characters. It is written for a game master running a first campaign.");
-    output = `- Respond with ONLY a JSON object with these keys, nothing else: ${keys.join(", ")}.\nExample response: ${JSON.stringify(example)}`;
+    output = `- ${start} a JSON object with these keys, ${end}: ${keys.join(", ")}.\nExample ${textPages ? "start" : "response"}: ${JSON.stringify(example)}`;
   } else {
-    output = '- Respond with ONLY a JSON array of strings, nothing else.\nExample response: ["adventure", "maps", "Tomb of Annihilation"]';
+    output = `- ${start} a JSON array of strings, ${end}.\nExample ${textPages ? "start" : "response"}: ["adventure", "maps", "Tomb of Annihilation"]`;
+  }
+
+  if (textPages) {
+    output += [
+      `\n- After the JSON, write out all the text on ${textPages === 1 ? "page 1" : `pages 1 to ${textPages}`} of the attached PDF in reading order, as plain text.`,
+      'Start each page, also one without text, with a line "--- Page N ---". N is the page\'s place in the PDF, not a number printed on the page.',
+      `End with a line "${TEXT_END}".`,
+    ].join(" ");
   }
 
   // The user's instructions come before the answer's format, so they can't undo it.

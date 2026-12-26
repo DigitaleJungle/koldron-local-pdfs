@@ -86,12 +86,12 @@ function setTagging(changes) {
 }
 
 const METHOD_HELP = {
-  filename: "The AI gets only the file name.",
-  text: "The AI gets the text of all pages (Max +/- 100,000 characters). This method cannot read scanned PDFs.",
-  pdf: "The AI gets the original PDF file, to a maximum of 30 MB. This method can read scanned PDFs.",
-  hybrid: "The AI gets the PDF's text. Without enough text it gets the PDF file, and if that fails, images of every page, which it reads as text. This method can read scanned PDFs.",
+  filename: "Sends only the file name.",
+  text: "Sends the PDF's text, up to about 100,000 characters. Scanned PDFs work only once Full PDF or Hybrid has kept their text.",
+  pdf: "Sends the PDF file, up to 30 MB. Reads scanned PDFs, and keeps the text of their first 20 pages.",
+  hybrid: "Sends the PDF's text. For a scanned PDF, sends the file, or images of its pages if that fails, and keeps the text.",
 };
-/** Speed and cost, shown beside the method. */
+/** Speed and cost, on a line under the method's text. */
 const METHOD_COST = {
   filename: "Fastest · Lowest cost",
   text: "Fast · Low cost",
@@ -123,8 +123,7 @@ const tagsInUse = () => [...new Set(store.books.flatMap((b) => b.tags))].sort(co
 function renderTagging() {
   const t = tagging();
   $("ai-method").value = t.method;
-  $("ai-method-help").textContent = METHOD_HELP[t.method];
-  $("ai-method-cost").textContent = METHOD_COST[t.method];
+  $("ai-method-help").textContent = `${METHOD_HELP[t.method]}\n${METHOD_COST[t.method]}`;
   $("skip-with-tags").value = String(t.skipWithTags);
   $("max-tags").value = String(t.maxTags);
   $("prompts").hidden = !t.prompts.length;

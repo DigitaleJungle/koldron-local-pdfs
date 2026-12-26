@@ -342,8 +342,10 @@ function stepText(stage) {
       return `Reading pages ${count.format(stage.from)}–${count.format(stage.to)} of ${count.format(stage.total)}`;
     case "file":
       return "Reading the PDF file";
-    case "asking":
-      return `Waiting for ${PROVIDERS[provider] ?? "the AI"}'s answer`;
+    case "asking": {
+      const ai = PROVIDERS[provider] ?? "the AI";
+      return stage.textPages ? `${ai} is writing out ${plural(stage.textPages, "page")}: this can take minutes` : `Waiting for ${ai}'s answer`;
+    }
     default:
       return "Starting";
   }
@@ -473,12 +475,20 @@ async function doOne(row, s, mine) {
     try {
       const content = await prepare(step, book, (stage) => ((row.stage = stage), row.render()), () => run !== mine, hybrid);
       if (run !== mine) return;
-      row.stage = { step: "asking" };
-      row.render();
-      const text = prompt({ fileName: book.path.split("/").pop(), vocabulary: s.vocabulary, onlyVocabulary, maxTags: s.tagging.maxTags, note: content.note, want, extra: s.extra });
-      const answer = await ask(text, content.parts);
+      const result = async (textPages) => {
+        row.stage = { step: "asking", textPages };
+        row.render();
+        const text = prompt({ fileName: book.path.split("/").pop(), vocabulary: s.vocabulary, onlyVocabulary, maxTags: s.tagging.maxTags, note: content.note, want, extra: s.extra, textPages });
+        const answer = await ask(text, content.parts);
+        return suggestion(textPages ? await content.keep(answer) : answer, want, { vocabulary: s.vocabulary, inUse: s.inUse, onlyVocabulary, maxTags: s.tagging.maxTags });
+      };
+      // Writing out the text may be too much for one answer, or refused: then once more without it.
+      const found = await result(content.textPages).catch((e) => {
+        if (!content.textPages || e instanceof RunError || run !== mine) throw e;
+        return result(0);
+      });
       if (run !== mine) return;
-      row.result = suggestion(answer, want, { vocabulary: s.vocabulary, inUse: s.inUse, onlyVocabulary, maxTags: s.tagging.maxTags });
+      row.result = found;
       row.status = "done";
       row.fill(row.result);
       return;
