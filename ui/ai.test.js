@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applied, conformTags, pagesNote, prompt, promptProblem, readAnswer, suggestion, taggingOf, textNote, wanted, MAX_TEXT_CHARS } from "./ai.js";
+import { applied, conformTags, pagesTextPrompt, prompt, promptProblem, readAnswer, suggestion, taggingOf, textNote, tooLittleText, wanted, MAX_TEXT_CHARS } from "./ai.js";
 
 const TAGS = { tags: true, name: false, short: false, description: false };
 const ALL = { tags: true, name: true, short: true, description: true };
@@ -33,9 +33,12 @@ describe("Kolly AI's prompt", () => {
     expect(strict).toContain("up to 3");
   });
 
-  it("says when only the first pages are sent, cuts long text and refuses a scan", () => {
-    expect(pagesNote(50, 320)).toBe("The attached images are the first 50 of the PDF's 320 pages, in order.\n");
-    expect(pagesNote(12, 12)).toBe("The attached images are the PDF's pages, in order (12 pages).\n");
+  it("asks for a batch of pages as text, cuts long text and refuses a scan", () => {
+    expect(pagesTextPrompt(11, 20)).toContain("pages 11 to 20 of a PDF");
+    // Hybrid: too little text per page counts as a scan, even with some text (a typed cover on a scanned book).
+    expect(tooLittleText("x".repeat(250), 3)).toBe(true);
+    expect(tooLittleText("x".repeat(300), 3)).toBe(false);
+    expect(tooLittleText(" \n ", 0)).toBe(true);
     expect(() => textNote("   \n  ")).toThrow("scanned");
     const note = textNote("word ".repeat(30_000));
     expect(note).toContain("(first part only)");
@@ -100,9 +103,12 @@ describe("applying a result", () => {
 
 describe("tagging settings", () => {
   it("puts back the defaults for what's missing or out of range", () => {
-    expect(taggingOf({})).toEqual({ skipWithTags: 5, maxTags: 5, method: "filename", prompts: [] });
-    const t = taggingOf({ tagging: { tagLanguage: "fr", maxTags: 50, method: "pages", prompts: [{ name: "A", text: "B", vocabulary: ["x", "X"] }, { name: 1 }] } });
-    expect(t).toMatchObject({ maxTags: 5, method: "pages", prompts: [{ name: "A", text: "B", vocabulary: ["x"], vocabularyOnly: false }] });
+    expect(taggingOf({})).toEqual({ skipWithTags: 5, maxTags: 5, method: "hybrid", prompts: [] });
+    const t = taggingOf({ tagging: { tagLanguage: "fr", maxTags: 50, method: "pdf", prompts: [{ name: "A", text: "B", vocabulary: ["x", "X"] }, { name: 1 }] } });
+    // The methods there are no more ("thumbnail", "pages") become Hybrid.
+    expect(taggingOf({ tagging: { method: "thumbnail" } }).method).toBe("hybrid");
+    expect(taggingOf({ tagging: { method: "pages" } }).method).toBe("hybrid");
+    expect(t).toMatchObject({ maxTags: 5, method: "pdf", prompts: [{ name: "A", text: "B", vocabulary: ["x"], vocabularyOnly: false }] });
     expect(t).not.toHaveProperty("tagLanguage"); // a removed setting, dropped from older saved data
     // Older data kept one "only the vocabulary" for every prompt: each prompt without its own takes it.
     const old = taggingOf({ tagging: { vocabularyOnly: true, prompts: [{ name: "A", text: "B" }, { name: "C", text: "D", vocabularyOnly: false }] } });

@@ -2,8 +2,8 @@
 // (a few at a time), check and edit the results, then apply them. A PDF's failure stays on its card; a failure for the
 // whole run (no key, a daily limit, not signed in…) stops it.
 import { call } from "./koldron.js";
-import { METHODS, METHOD_NAMES, anything, applied, prompt, suggestion, taggingOf, wanted } from "./ai.js";
-import { prepare } from "./aicontent.js";
+import { HYBRID_STEPS, METHODS, METHOD_NAMES, anything, applied, prompt, suggestion, taggingOf, wanted } from "./ai.js";
+import { RunError, ask, prepare } from "./aicontent.js";
 import { tagInput } from "./taginput.js";
 import { ICONS, el, icon, plural, save, setView, store, tagMany, update, view } from "./store.js";
 
@@ -25,7 +25,7 @@ let allTags = [];
 let onChange = () => {};
 let tagging = taggingOf({});
 let remembered = {};
-let method = "filename";
+let method = "hybrid";
 let vocabulary = [];
 let phase = "options";
 let rows = [];
@@ -336,10 +336,10 @@ function stepText(stage) {
   switch (stage?.step) {
     case "text":
       return "Reading the PDF's text";
-    case "cover":
-      return "Reading the cover";
     case "pages":
       return `Rendering pages (${count.format(stage.done)} of ${count.format(stage.total)})`;
+    case "reading":
+      return `Reading pages ${count.format(stage.from)}–${count.format(stage.to)} of ${count.format(stage.total)}`;
     case "file":
       return "Reading the PDF file";
     case "asking":
@@ -464,45 +464,35 @@ async function doOne(row, s, mine) {
     row.status = "failed";
     row.error = String(e?.message ?? e);
   };
-  let content;
-  try {
-    content = await prepare(s.method, book, (stage) => ((row.stage = stage), row.render()), () => run !== mine);
-  } catch (e) {
-    return failed(e);
-  }
-  if (run !== mine) return;
-  row.stage = { step: "asking" };
-  row.render();
   const onlyVocabulary = s.onlyVocabulary && s.vocabulary.length > 0;
-  const text = prompt({
-    fileName: book.path.split("/").pop(),
-    vocabulary: s.vocabulary,
-    onlyVocabulary,
-    maxTags: s.tagging.maxTags,
-    note: content.note,
-    want,
-    extra: s.extra,
-  });
-  let answer;
-  try {
-    answer = await call("addons.request", "kolly-ai", { type: "ask", prompt: text, parts: content.parts });
-  } catch (e) {
-    answer = { error: { scope: "run", message: `Kolly didn't answer. ${e.message ?? e}` } };
+  const hybrid = s.method === "hybrid";
+  // Hybrid: a step that fails for this PDF (too little text, a file too large or refused, an answer that can't be
+  // read) hands over to the next; the last one's failure is the PDF's.
+  let failure;
+  for (const step of hybrid ? HYBRID_STEPS : [s.method]) {
+    try {
+      const content = await prepare(step, book, (stage) => ((row.stage = stage), row.render()), () => run !== mine, hybrid);
+      if (run !== mine) return;
+      row.stage = { step: "asking" };
+      row.render();
+      const text = prompt({ fileName: book.path.split("/").pop(), vocabulary: s.vocabulary, onlyVocabulary, maxTags: s.tagging.maxTags, note: content.note, want, extra: s.extra });
+      const answer = await ask(text, content.parts);
+      if (run !== mine) return;
+      row.result = suggestion(answer, want, { vocabulary: s.vocabulary, inUse: s.inUse, onlyVocabulary, maxTags: s.tagging.maxTags });
+      row.status = "done";
+      row.fill(row.result);
+      return;
+    } catch (e) {
+      if (run !== mine) return;
+      if (e instanceof RunError) {
+        runError = `Kolly AI stopped. ${e.message}`;
+        failed(e);
+        return halt();
+      }
+      failure = e;
+    }
   }
-  if (run !== mine) return;
-  if (answer?.error) {
-    if (answer.error.scope !== "run") return failed(answer.error.message);
-    runError = `Kolly AI stopped. ${answer.error.message}`;
-    failed(answer.error.message);
-    return halt();
-  }
-  try {
-    row.result = suggestion(String(answer?.text ?? ""), want, { vocabulary: s.vocabulary, inUse: s.inUse, onlyVocabulary, maxTags: s.tagging.maxTags });
-  } catch (e) {
-    return failed(e);
-  }
-  row.status = "done";
-  row.fill(row.result);
+  failed(failure);
 }
 
 /** Saves one result onto the PDF as it is now. */

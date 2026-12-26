@@ -88,17 +88,15 @@ function setTagging(changes) {
 const METHOD_HELP = {
   filename: "The AI gets only the file name.",
   text: "The AI gets the text of all pages (Max +/- 100,000 characters). This method cannot read scanned PDFs.",
-  thumbnail: "The AI gets the image of the cover. Needs a model that reads images.",
-  pages: "The AI gets small images of the first 50 pages. This method can read scanned PDFs. Needs a model that reads images.",
   pdf: "The AI gets the original PDF file, to a maximum of 30 MB. This method can read scanned PDFs.",
+  hybrid: "The AI gets the PDF's text. Without enough text it gets the PDF file, and if that fails, images of every page, which it reads as text. This method can read scanned PDFs.",
 };
 /** Speed and cost, shown beside the method. */
 const METHOD_COST = {
   filename: "Fastest · Lowest cost",
   text: "Fast · Low cost",
-  thumbnail: "Fast · Low cost",
-  pages: "Slow · High cost",
-  pdf: "Slowest · Highest cost",
+  pdf: "Slow · High cost",
+  hybrid: "Fast for PDFs with text · Slowest for scanned PDFs",
 };
 $("ai-method").replaceChildren(...METHODS.map((m) => el("option", { value: m, textContent: METHOD_NAMES[m] })));
 $("ai-method").onchange = (e) => setTagging({ method: e.target.value });

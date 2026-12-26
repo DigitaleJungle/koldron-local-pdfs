@@ -2,17 +2,18 @@
 // settings, the prompt, reading the AI's answer, and applying a result. Pure, tested in ai.test.js.
 import { cleanTags } from "./tags.js";
 
-export const METHODS = ["filename", "text", "thumbnail", "pages", "pdf"];
+export const METHODS = ["filename", "text", "pdf", "hybrid"];
 export const METHOD_NAMES = {
   filename: "Filename only",
-  text: "Filename + PDF text",
-  thumbnail: "Filename + cover image",
-  pages: "Filename + all pages (images)",
-  pdf: "Filename + PDF file",
+  text: "Text only",
+  pdf: "Full PDF",
+  hybrid: "Hybrid",
 };
+/** Hybrid's steps, in order: the next one runs when the one before didn't give a result. */
+export const HYBRID_STEPS = ["text", "pdf", "pages"];
 /** Settings → Library's Tagging, kept in the saved data as `tagging`; prompts are `{ name, text, vocabulary, vocabularyOnly }`
  *  (vocabularyOnly: only the vocabulary's tags are accepted). */
-export const TAGGING = { skipWithTags: 5, maxTags: 5, method: "filename", prompts: [] };
+export const TAGGING = { skipWithTags: 5, maxTags: 5, method: "hybrid", prompts: [] };
 
 const whole = (n, min, max, fallback) => (Number.isInteger(n) && n >= min && n <= max ? n : fallback);
 
@@ -22,7 +23,7 @@ export function taggingOf(data) {
   return {
     skipWithTags: whole(t.skipWithTags, 1, 100, TAGGING.skipWithTags),
     maxTags: whole(t.maxTags, 1, 20, TAGGING.maxTags),
-    method: METHODS.includes(t.method) ? t.method : TAGGING.method,
+    method: METHODS.includes(t.method) ? t.method : TAGGING.method, // the old "thumbnail" and "pages" too
     prompts: Array.isArray(t.prompts)
       ? t.prompts
           .filter((p) => p && typeof p.name === "string" && typeof p.text === "string")
@@ -53,16 +54,27 @@ export const MAX_TEXT_CHARS = 100_000;
 /** The prompt's note with the PDF's text, cut at MAX_TEXT_CHARS; throws when there's (almost) none, as in a scan. */
 export function textNote(text) {
   if (text.replace(/\s/g, "").length < 50) {
-    throw new Error('This PDF has (almost) no text: it\'s probably scanned. Use "Filename + all pages" or "Filename + PDF file" for it.');
+    throw new Error('This PDF has (almost) no text: it\'s probably scanned. Use "Hybrid" or "Full PDF" for it.');
   }
   const chars = [...text];
   const cut = chars.length > MAX_TEXT_CHARS;
   return `Text from the PDF${cut ? " (first part only)" : ""}:\n<<<\n${chars.slice(0, MAX_TEXT_CHARS).join("").trimEnd()}\n>>>\n`;
 }
 
-/** What the prompt says about the page images. */
-export function pagesNote(sent, total) {
-  return sent < total ? `The attached images are the first ${sent} of the PDF's ${total} pages, in order.\n` : `The attached images are the PDF's pages, in order (${sent} pages).\n`;
+/** Hybrid takes a PDF's text as too little to use, as in a scan with a few typed pages, below this many characters per
+ *  page (spaces left out). */
+export const MIN_CHARS_PER_PAGE = 100;
+
+/** Whether text read from `pages` pages is too little for Hybrid to use. */
+export const tooLittleText = (text, pages) => text.replace(/\s/g, "").length < MIN_CHARS_PER_PAGE * Math.max(pages, 1);
+
+/** Hybrid's last step: the prompt that has a batch of page images, pages `from` to `to`, written out as text. */
+export function pagesTextPrompt(from, to) {
+  return [
+    `The attached images are pages ${from} to ${to} of a PDF, in order.`,
+    "Write out all the text on them in reading order, as plain text. Start each page with a line \"--- Page N ---\" (its page number).",
+    "Reply with only that text: no comments, no summary.",
+  ].join("\n");
 }
 
 /** The prompt for one PDF, as pdf-tag-simple's: what to fill in, the rules, the user's extra instructions, and the
