@@ -4,7 +4,7 @@
 // rendered as they come near (two screens ahead) and again, sharp, once zooming stops, the cover as page 1 until it's
 // in. Rendered pages and page sizes are cached (pdf.js).
 import { cachedSizes, cover, measureSizes, openPdf, pageImage } from "./pdf.js";
-import { book, go, neighbour, snapshot, toggleStar } from "./library.js";
+import { book, go, neighbour, placed, snapshot, toggleStar } from "./library.js";
 import { renderPanel } from "./panel.js";
 import { stopSelecting } from "./capture.js";
 import { ICONS, icon, readingAt, setBookmark, setView, store, view } from "./store.js";
@@ -272,6 +272,7 @@ function reportPage() {
   R.pageTimer = setTimeout(() => {
     if (R.key !== key) return;
     readingAt(key, page, snapshot(), R.aspects?.length);
+    placed(page);
     renderReaderBar();
   }, 800);
 }

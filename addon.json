@@ -2,7 +2,7 @@
   "api": 1,
   "id": "local-pdfs",
   "name": "Local PDF's",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "minApp": "1.2.9",
   "license": "MPL-2.0",
   "github": "https://github.com/DigitaleJungle/koldron-local-pdfs",
@@ -11,6 +11,7 @@
     { "section": "library", "entry": "ui/settings.html" },
     { "section": "integrations", "entry": "ui/integrations.html", "label": "DriveThruRPG" }
   ],
+  "background": "ui/background.html",
   "start": "ui/start.html",
   "preview": "ui/preview.html",
   "library": { "label": "Local PDF's", "entry": "ui/library.html", "sidebar": true }

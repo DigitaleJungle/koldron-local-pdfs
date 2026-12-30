@@ -1,0 +1,143 @@
+// Finding PDFs and reading their pages for Kolly's chat. A PDF is found by its name, tags and descriptions, and by its
+// pages once their text is kept (pdftext.js); reading one keeps the text of all its pages, without any AI.
+import { fromSaved, migrate } from "./data.js";
+import { call } from "./koldron.js";
+import { fileId } from "./pagecache.js";
+import { loadText, saveText, textFile, textFileOf } from "./pdftext.js";
+
+/** PDFs in one answer, pages shown of each, and an excerpt's length. */
+const FOUND = 15;
+const PAGES = 3;
+const EXCERPT = 240;
+/** Pages and characters of one read. */
+const READ_PAGES = 12;
+const READ_CHARS = 30_000;
+
+const simple = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const wordsOf = (text) => [...new Set(simple(text).match(/[\p{L}\p{N}]{3,}/gu) ?? [])].slice(0, 30);
+const pageText = (kept, i) => kept.layer[i]?.trim() || kept.ai[i]?.trim() || "";
+
+/** Where the Library tab opens a PDF, at a page when one is given: its state (`ui.navigate`). */
+const stateOf = (book, page) => JSON.stringify({ pdf: book.key, page });
+
+/** How many of the words are in the text, each as the start of a word. */
+function count(words, text) {
+  const all = ` ${simple(text).replace(/[^\p{L}\p{N}]+/gu, " ")}`;
+  return words.filter((w) => all.includes(` ${w}`)).length;
+}
+
+/** The pages with the most of the words, best first: `[{ page, hits }]`. */
+function bestPages(words, kept) {
+  const pages = [];
+  for (let i = 0; i < kept.total; i++) {
+    const hits = count(words, pageText(kept, i));
+    if (hits) pages.push({ page: i + 1, hits });
+  }
+  return pages.sort((a, b) => b.hits - a.hits || a.page - b.page);
+}
+
+/** The text around the first of the words. */
+function excerpt(words, text) {
+  const flat = text.replace(/\s+/g, " ");
+  const at = Math.min(...words.map((w) => simple(flat).indexOf(w)).filter((i) => i >= 0), flat.length);
+  const start = Math.max(0, at - 60);
+  return flat.slice(start, start + EXCERPT);
+}
+
+/** The PDFs as the Library shows them, without the trash. */
+export async function library() {
+  const [saved, folders] = await Promise.all([call("storage.get"), call("folders.list")]);
+  return fromSaved(migrate(saved), folders).filter((b) => !b.trashed);
+}
+
+/** MD5s computed here, by `fileId` (which changes with the file), as the library's own data isn't saved from here. */
+const HASHES = "lookup-md5.json";
+async function savedHashes() {
+  try {
+    return JSON.parse(new TextDecoder().decode(await call("storage.getFile", HASHES))) ?? {};
+  } catch {
+    return {}; // none yet, or damaged: computed again
+  }
+}
+
+/** The PDF's MD5 as last computed, by the library or here; undefined when it never was. */
+const knownMd5 = (book, hashes) => (book.hash?.size === book.size && book.hash.modified === book.modified ? book.hash.md5 : hashes[fileId(book)]);
+
+async function md5Of(book) {
+  const hashes = await savedHashes();
+  const known = knownMd5(book, hashes);
+  if (known) return known;
+  const md5 = await call("folders.hash", book.folder, book.path);
+  await call("storage.putFile", HASHES, new TextEncoder().encode(JSON.stringify({ ...hashes, [fileId(book)]: md5 })).buffer);
+  return md5;
+}
+
+/** `[{ id, name, tags, summary, state, textRead, pages: [{ page, excerpt, state }] }]`, best first. `textRead`: its
+ *  pages were searched too; `state`: where the Library tab opens it. */
+// shortcut: reads every kept text for each search; keep an index when that gets slow (hundreds of PDFs read).
+export async function find(text) {
+  const words = wordsOf(text);
+  if (!words.length) return [];
+  const [books, files, hashes] = await Promise.all([library(), call("storage.listFiles"), savedHashes()]);
+  const kept = new Set(files.map((f) => f.name).filter(textFileOf));
+  const found = [];
+  for (const book of books) {
+    let score = 4 * count(words, book.name) + 3 * count(words, book.tags.join(" ")) + count(words, `${book.short} ${book.description}`);
+    const md5 = knownMd5(book, hashes);
+    const file = md5 && textFile(md5, book.size);
+    const textRead = !!file && kept.has(file);
+    let pages = [];
+    if (textRead) {
+      const read = await loadText(file);
+      const best = bestPages(words, read);
+      if (best.length) score += 3 * best[0].hits;
+      pages = best.slice(0, PAGES).map(({ page }) => ({ page, excerpt: excerpt(words, pageText(read, page - 1)), state: stateOf(book, page) }));
+    }
+    if (score) found.push({ score, id: fileId(book), name: book.name, tags: book.tags.slice(0, 20), summary: (book.short || book.description).slice(0, EXCERPT), state: stateOf(book), textRead, pages });
+  }
+  return found.sort((a, b) => b.score - a.score).slice(0, FOUND).map(({ score, ...rest }) => rest);
+}
+
+/** The text of all the PDF's pages, read from its own text layer where it isn't kept yet. */
+async function wholeText(book) {
+  const name = textFile(await md5Of(book), book.size);
+  const kept = await loadText(name);
+  if (kept.total && Array.from({ length: kept.total }, (_, i) => kept.layer[i]).every((t) => t != null)) return kept;
+  const { openPdf } = await import("./pdf.js"); // only now: it starts pdf.js and its worker, and the background page is always open
+  const doc = await openPdf(book);
+  const layer = [];
+  try {
+    for (let i = 0; i < doc.numPages; i++) {
+      const page = await doc.getPage(i + 1);
+      layer[i] = (await page.getTextContent()).items.map((item) => item.str ?? "").join(" ");
+      page.cleanup?.();
+    }
+  } finally {
+    doc.destroy();
+  }
+  // What the AI read meanwhile (the Library tab tags PDFs) stays: only the text layer is added.
+  const now = { ...(await loadText(name)), total: layer.length, layer };
+  await saveText(name, now);
+  return now;
+}
+
+/** `{ name, state, total, pages: [{ page, text, state }], scanned }`: the pages asked for, else those with the most of `words`, else
+ *  the first ones; in page order. `scanned`: no page has text, so it's probably scanned. */
+export async function read(id, { words = "", pages = [] }) {
+  const book = (await library()).find((b) => fileId(b) === id);
+  if (!book) throw new Error("There is no such PDF.");
+  const kept = await wholeText(book);
+  const all = Array.from({ length: kept.total }, (_, i) => i + 1);
+  const asked = (Array.isArray(pages) ? pages : []).filter((p) => all.includes(p));
+  const wanted = wordsOf(String(words));
+  const best = asked.length ? asked : wanted.length ? bestPages(wanted, kept).map((p) => p.page) : [];
+  const chosen = [];
+  let room = READ_CHARS;
+  for (const page of (best.length ? best : all).slice(0, READ_PAGES)) {
+    const text = pageText(kept, page - 1).slice(0, room);
+    if (text) chosen.push({ page, text, state: stateOf(book, page) });
+    room -= text.length;
+    if (room <= 0) break;
+  }
+  return { name: book.name, state: stateOf(book), total: kept.total, pages: chosen.sort((a, b) => a.page - b.page), scanned: all.every((p) => !pageText(kept, p - 1)) };
+}

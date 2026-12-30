@@ -681,11 +681,22 @@ export function go(state, replace = false, direction = 0) {
   show(state, direction);
 }
 
+/** The page the reader was last sent to: another one moves it, also in the PDF that's open. */
+let sentTo = null;
+
+/** The page being read takes the place of the one in the address: Back returns to it, and a link to the old one moves
+ *  the reader again. */
+export function placed(page) {
+  sentTo = page;
+  call("ui.navigate", JSON.stringify({ pdf: readerKey(), page }), true).catch(() => {}); // a nicety: reading goes on
+}
+
 /** Shows a place: the reader at a PDF, or the grid scrolled to where it was. */
 function show(state, direction = 0) {
   const b = state?.pdf ? book(state.pdf) : null;
   if (b) {
-    if (readerKey() === b.key) return;
+    if (readerKey() === b.key && (!state.page || state.page === sentTo)) return;
+    sentTo = state.page ?? null;
     if (!readerKey()) {
       ui.gridScroll = $("list").scrollTop;
       // The reader has no Filters column to hide. Only a nicety: an app that refuses (an older one, or one that read

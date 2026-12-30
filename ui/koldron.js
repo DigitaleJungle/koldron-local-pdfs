@@ -5,9 +5,11 @@ const contextHandlers = [];
 
 addEventListener("message", (event) => {
   if (event.source !== parent || event.data?.koldron !== 1) return;
-  const { id, ok, result, error, event: kind, context, action } = event.data;
+  const { id, ok, result, error, event: kind, context, action, from, message } = event.data;
   if (kind === "context") return contextHandlers.forEach((handler) => handler(context));
   if (kind === "settings") return answerSettings(action, id);
+  if (kind === "request") return answerRequest(id, from, message);
+  if (kind) return; // an event this page doesn't know: never an answer
   waiting.get(id)?.[ok ? 0 : 1](ok ? result : new Error(error));
   waiting.delete(id);
 });
@@ -49,4 +51,23 @@ export const setUnsaved = (has) => call("ui.setUnsaved", has).catch(() => {});
 /** Follows the app's light or dark theme (asked once, when the page opens). */
 export async function useTheme() {
   document.documentElement.dataset.theme = await call("ui.theme").catch(() => "light");
+}
+
+// --- The background page: other addons' requests (`addons.request`) ---------------------------------------------------
+
+let requestHandler = null;
+
+/** `handler(message, from)` answers requests sent to this addon; what it throws is the asker's error. */
+export function onRequest(handler) {
+  requestHandler = handler;
+}
+
+function answerRequest(id, from, message) {
+  Promise.resolve()
+    .then(() => (requestHandler ? requestHandler(message, from) : Promise.reject(new Error("Local PDF's isn't ready yet."))))
+    .then(
+      (result) => call("addons.respond", id, result ?? null),
+      (e) => call("addons.respond", id, null, String(e?.message ?? e)),
+    )
+    .catch(() => {}); // the asker's request fails on its own after 10 minutes
 }
