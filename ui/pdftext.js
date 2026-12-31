@@ -5,9 +5,9 @@ import { call } from "./koldron.js";
 
 export const textFile = (md5, size) => `text-${md5}-${size}.json`;
 
-/** The `{ md5, size }` in a kept text's file name; null for another file. */
+/** The `{ md5, size }` in the file name of a kept text or index (pdfindex.js); null for another file. */
 export function textFileOf(name) {
-  const m = /^text-([0-9a-f]+)-(\d+)\.json$/.exec(name);
+  const m = /^(?:text|index|indexpart)-([0-9a-f]+)-(\d+)\.json$/.exec(name);
   return m && { md5: m[1], size: Number(m[2]) };
 }
 

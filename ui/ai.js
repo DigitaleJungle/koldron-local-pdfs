@@ -44,12 +44,15 @@ export function promptProblem(prompts, prompt, editing = -1) {
 /** What a run fills in: no tags when only the vocabulary's are allowed and it's empty. */
 export const allowedFill = (fill, vocabulary, onlyVocabulary) => ({ ...fill, tags: fill.tags && !(onlyVocabulary && !vocabulary.length) });
 
-/** What to ask for one PDF: tags are left out when it has enough already. */
+/** What to ask for one PDF: tags are left out when it has enough already, and `index` (makeindex.js) when it
+ *  has them (`book.indexed`). */
 export function wanted(book, fill, skipWithTags) {
-  return { tags: fill.tags && book.tags.length < skipWithTags, name: fill.name, short: fill.short, description: fill.description };
+  return { tags: fill.tags && book.tags.length < skipWithTags, name: fill.name, short: fill.short, description: fill.description, index: !!fill.index && !book.indexed };
 }
 const anyText = (want) => want.name || want.short || want.description;
-export const anything = (want) => want.tags || anyText(want);
+/** Whether there's something to ask in the one prompt for tags, name and descriptions. */
+export const anyDetail = (want) => want.tags || anyText(want);
+export const anything = (want) => anyDetail(want) || want.index;
 
 /** At most this many characters of a PDF's text: about 25,000 tokens, enough to tag and describe. */
 export const MAX_TEXT_CHARS = 100_000;

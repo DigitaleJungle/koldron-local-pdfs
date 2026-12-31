@@ -75,11 +75,13 @@ async function readText(book, stopped) {
 }
 
 /** The pages rendered and sent to the AI in batches, each answered with its text, up to what a prompt takes; the texts
- *  joined in page order. Each batch is kept as it comes in, so a later run goes on from there. */
-async function readPages(book, report, stopped) {
+ *  joined in page order. Each batch is kept as it comes in, so a later run goes on from there. `all`: every page, and
+ *  it throws when the AI gave no text for some. */
+export async function readPages(book, report, stopped, all = false) {
   const name = textFile(await md5Of(book), book.size);
   const kept = await loadText(name);
-  const enough = () => promptText(kept.ai, kept.total);
+  const everyPage = () => kept.total > 0 && Array.from({ length: kept.total }, (_, i) => kept.ai[i]).every((t) => t != null);
+  const enough = () => (all ? everyPage() : promptText(kept.ai, kept.total));
   if (!enough()) {
     await withPdf(book, async (doc) => {
       const total = (kept.total = doc.numPages);
@@ -118,7 +120,8 @@ async function readPages(book, report, stopped) {
       if (!stopped()) await send(total);
     });
   }
-  return enough()?.text ?? Array.from(kept.ai, (text) => text ?? "").join("\n");
+  if (all && !stopped() && !everyPage()) throw new Error("The AI didn't read all pages. Try again: it goes on with those left.");
+  return promptText(kept.ai, kept.total)?.text ?? Array.from(kept.ai, (text) => text ?? "").join("\n");
 }
 
 /** What to ask the AI to write out along with a PDF file, for a PDF without (enough) text: `{ textPages, keep(answer) }`,

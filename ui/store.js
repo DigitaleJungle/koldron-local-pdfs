@@ -189,6 +189,7 @@ export async function scan() {
     store.onProgress();
     // Before the covers, which can take minutes: it may save, and another panel may have saved by then.
     await dropStaleText().catch((e) => console.error("Couldn't clean up kept texts:", e));
+    publishSearch(); // a moved PDF has its MD5 only now, and its index goes by that
     await makeCovers(store.books, (done, total) => {
       store.scanning = { done, total };
       store.onProgress();
@@ -214,7 +215,7 @@ async function stillHere({ md5, size }) {
   return false;
 }
 
-/** Removes the kept texts of PDFs that are gone or changed. */
+/** Removes the kept texts and indexes of PDFs that are gone or changed. */
 async function dropStaleText() {
   if (store.loadFailed || store.foldersFailed) return; // not every PDF is known: AI-read text costs requests to make again
   for (const { name } of await call("storage.listFiles")) {

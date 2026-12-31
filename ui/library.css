@@ -1482,6 +1482,12 @@ html:has(.preview-page),
   padding: 0 0 var(--space-3);
 }
 
+.preview-entry {
+  display: grid;
+  gap: var(--space-1);
+  padding-bottom: var(--space-3);
+}
+
 /* --- Start screen: Continue reading, beside the campaigns (the app sets the frame's height) ----------------------- */
 
 .start-reading {

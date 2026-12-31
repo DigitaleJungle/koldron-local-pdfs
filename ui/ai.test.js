@@ -64,6 +64,8 @@ describe("Kolly AI's prompt", () => {
     const fill = { tags: true, name: false, short: false, description: false };
     expect(wanted({ tags: ["a", "b"] }, fill, 2).tags).toBe(false);
     expect(wanted({ tags: ["a"] }, fill, 2).tags).toBe(true);
+    expect(wanted({ tags: [] }, { ...fill, index: true }, 2).index).toBe(true);
+    expect(wanted({ tags: [], indexed: true }, { ...fill, index: true }, 2).index).toBe(false);
   });
 });
 

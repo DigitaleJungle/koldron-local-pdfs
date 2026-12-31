@@ -2,17 +2,18 @@
 // (a few at a time), check and edit the results, then apply them. A PDF's failure stays on its card; a failure for the
 // whole run (no key, a daily limit, not signed in…) stops it.
 import { call } from "./koldron.js";
-import { HYBRID_STEPS, METHODS, METHOD_NAMES, allowedFill, anything, applied, prompt, suggestion, taggingOf, wanted } from "./ai.js";
+import { HYBRID_STEPS, METHODS, METHOD_NAMES, allowedFill, anyDetail, anything, applied, prompt, suggestion, taggingOf, wanted } from "./ai.js";
 import { RunError, ask, prepare } from "./aicontent.js";
+import { indexed, makeIndex } from "./makeindex.js";
 import { tagInput } from "./taginput.js";
-import { ICONS, el, icon, plural, setView, store, tagMany, update, view } from "./store.js";
+import { ICONS, el, icon, plural, publishSearch, setView, store, tagMany, update, view } from "./store.js";
 
 /** Kolly's state (`{ provider, model, ready, … }`); rejects when Kolly isn't there (not installed, or turned off). */
 export const kollyStatus = () => call("addons.request", "kolly-ai", { type: "status" });
 
 const PROVIDERS = { chatgpt: "ChatGPT", gemini: "Gemini", gemini_free: "Gemini" };
 const count = new Intl.NumberFormat();
-const FILL = { tags: "Tags", name: "Name", short: "Short description", description: "Long description" };
+const FILL = { tags: "Tags", name: "Name", short: "Short description", description: "Long description", index: "AI search index" };
 
 const dialog = el("dialog", { className: "pdf-dialog ai-dialog" });
 dialog.setAttribute("aria-labelledby", "ai-title");
@@ -36,12 +37,17 @@ let error = null;
 let provider = "";
 let timer = null;
 
-const fill = () => remembered.fill;
+/** AI search is on in Kolly: only then can PDFs be indexed. `inIndex`: the keys of those that are. */
+let searchOn = false;
+let inIndex = new Set();
+
+const fill = () => ({ ...remembered.fill, index: searchOn && !!remembered.fill.index });
 const onlyVocabulary = () => !!chosenPrompt()?.vocabularyOnly;
 const runFill = () => allowedFill(fill(), vocabulary, onlyVocabulary());
 const allScopes = () => (retry.length ? [{ id: "failed", label: `Failed last time (${count.format(retry.length)})`, books: retry }, ...scopes] : scopes);
 const books = () => allScopes().find((s) => s.id === scopeId)?.books ?? [];
-const toDo = () => books().filter((b) => anything(wanted(b, runFill(), tagging.skipWithTags)));
+const wantedOf = (book, ...rest) => wanted({ ...book, indexed: inIndex.has(book.key) }, ...rest);
+const toDo = () => books().filter((b) => anything(wantedOf(b, runFill(), tagging.skipWithTags)));
 const anyFill = () => Object.values(fill()).some(Boolean);
 const remember = () => setView("ai", remembered);
 
@@ -73,8 +79,24 @@ export function openAiDialog({ scopes: list, scope, tags, changed }) {
   phase = "options";
   rows = [];
   runError = error = null;
+  searchOn = false;
   buildOptions();
   dialog.showModal();
+  void checkIndex();
+}
+
+/** Offers AI search index while AI search is on. */
+async function checkIndex() {
+  const mine = run;
+  try {
+    const { search } = await kollyStatus();
+    const keys = search ? await indexed(store.books) : new Set();
+    if (run !== mine || phase !== "options") return;
+    [searchOn, inIndex] = [!!search, keys];
+    renderOptionsState();
+  } catch {
+    // not offered; Start says what's wrong with Kolly
+  }
 }
 
 dialog.addEventListener("close", () => {
@@ -101,11 +123,13 @@ function buildOptions() {
     scopeId = scope.value;
     renderOptionsState();
   };
+  let indexToggle;
   const toggles = Object.entries(FILL).map(([key, label]) => {
     const toggle = el("button", { type: "button", className: "chip", textContent: label });
-    toggle.setAttribute("aria-pressed", String(fill()[key]));
+    toggle.setAttribute("aria-pressed", String(!!remembered.fill[key]));
+    if (key === "index") indexToggle = toggle;
     toggle.onclick = () => {
-      fill()[key] = !fill()[key];
+      remembered.fill[key] = !remembered.fill[key];
       toggle.setAttribute("aria-pressed", String(fill()[key]));
       remember();
       renderOptionsState();
@@ -203,7 +227,7 @@ function buildOptions() {
   const errorLine = el("p", { className: "error", hidden: true });
   errorLine.setAttribute("role", "alert");
 
-  o = { scope, promptSelect, promptName, savePrompt, saveOpen, summary, vocabularyBox, vocabularyLabel, replaces, toDoLine, startButton, errorLine };
+  o = { scope, indexToggle, promptSelect, promptName, savePrompt, saveOpen, summary, vocabularyBox, vocabularyLabel, replaces, toDoLine, startButton, errorLine };
   dialog.replaceChildren(
     el(
       "div",
@@ -238,6 +262,7 @@ function renderOptionsState() {
   o.promptSelect.value = choice;
   o.saveOpen.disabled = !remembered.extra.trim();
   o.savePrompt.disabled = !o.promptName.value.trim() || !remembered.extra.trim();
+  o.indexToggle.hidden = !searchOn;
   const f = fill();
   const notes = [choice === "own" ? "Instructions" : "", f.tags && vocabulary.length ? `Tags (${count.format(vocabulary.length)})` : ""].filter(Boolean);
   o.summary.textContent = `Advanced${notes.length ? ` · ${notes.join(" · ")}` : ""}`;
@@ -248,7 +273,7 @@ function renderOptionsState() {
   const skipped = anyFill() ? books().length - n : 0;
   const noTags = f.tags && !runFill().tags;
   o.toDoLine.hidden = !skipped && !noTags;
-  o.toDoLine.textContent = noTags ? "No tags: only the vocabulary's are allowed, and it's empty" : `${count.format(skipped)} skipped: they already have enough tags`;
+  o.toDoLine.textContent = noTags ? "No tags: only the vocabulary's are allowed, and it's empty" : `${count.format(skipped)} skipped: they already have ${[f.tags && "enough tags", f.index && "an AI search index"].filter(Boolean).join(" and ")}`;
   o.startButton.textContent = `Start · ${count.format(n)}`;
   o.startButton.disabled = !n;
   o.errorLine.textContent = error ?? "";
@@ -317,9 +342,9 @@ function renderRun() {
   r.runErrorLine.hidden = !runError;
   const done = phase === "done";
   const failed = rows.filter((x) => x.status === "failed");
-  const pending = rows.filter((x) => x.status === "done" && !x.applied).length;
+  const pending = rows.filter((x) => x.status === "done" && x.result && !x.applied).length;
   const saved = rows.filter((x) => x.applied).length;
-  r.doneLine.hidden = !done || !remembered.applyNow;
+  r.doneLine.hidden = !saved || !done || !remembered.applyNow;
   r.doneLine.textContent = `${plural(saved, "PDF")} saved as the results came in.`;
   r.failedBox.hidden = !done || !failed.length;
   r.failedCount.textContent = `${plural(failed.length, "PDF")} failed`;
@@ -348,6 +373,8 @@ function stepText(stage) {
       return `Rendering pages (${count.format(stage.done)} of ${count.format(stage.total)})`;
     case "reading":
       return `Reading pages ${count.format(stage.from)}–${count.format(stage.to)} of ${count.format(stage.total)}`;
+    case "index":
+      return `Indexing pages ${count.format(stage.from)}–${count.format(stage.to)} of ${count.format(stage.total)}`;
     case "file":
       return "Reading the PDF file";
     case "asking": {
@@ -363,7 +390,7 @@ let ids = 0;
 
 /** One PDF's card: its state, and its suggestions to edit once they're in. */
 function makeRow(book) {
-  const row = { book, status: "waiting", started: 0, stage: null, result: null, error: "", applied: false };
+  const row = { book, status: "waiting", started: 0, stage: null, result: null, made: null, error: "", applied: false };
   const state = el("span", { className: "muted" });
   const ok = el("span", { className: "ok", textContent: "✓ Saved", hidden: true });
   const tags = tagInput({ id: `ai-tags-${++ids}`, suggestions: allTags });
@@ -401,8 +428,9 @@ function makeRow(book) {
       failed: `Failed: ${row.error}`,
       done: nothing ? "Nothing to add: no tag from the vocabulary fits." : "",
     }[row.status];
+    if (row.made) state.textContent = [row.made, state.textContent].filter(Boolean).join(" ");
     state.hidden = !state.textContent;
-    suggestionBox.hidden = row.status !== "done" || nothing;
+    suggestionBox.hidden = row.status !== "done" || !res || nothing;
     suggestionBox.disabled = row.applied;
     if (res) {
       tags.element.hidden = !res.tags.length;
@@ -447,7 +475,7 @@ async function start() {
   buildRun();
   r.stop.focus();
   timer = setInterval(() => run === mine && phase === "running" && rows.forEach((x) => x.status === "working" && x.render()), 1000);
-  const settings = { fill: runFill(), method, vocabulary: [...vocabulary], onlyVocabulary: onlyVocabulary(), extra: remembered.extra, applyNow: remembered.applyNow, tagging, inUse: allTags };
+  const settings = { fill: runFill(), method, vocabulary: [...vocabulary], onlyVocabulary: onlyVocabulary(), extra: remembered.extra, applyNow: remembered.applyNow, tagging, inUse: allTags, words: kolly.vocabulary ?? [] };
   // The Gemini free tier takes one PDF at a time; the others a few at once.
   const together = provider === "gemini_free" ? 1 : 4;
   let next = 0;
@@ -459,7 +487,7 @@ async function start() {
       renderRun();
       await doOne(row, settings, mine);
       if (run !== mine) return;
-      if (settings.applyNow && row.status === "done") apply(row), onChange();
+      if (settings.applyNow && row.result) apply(row), onChange();
       renderRun();
     }
   };
@@ -470,19 +498,39 @@ async function start() {
 /** Runs one PDF; a failure for the whole run halts it. */
 async function doOne(row, s, mine) {
   const { book } = row;
-  const want = wanted(book, s.fill, s.tagging.skipWithTags);
+  const want = wantedOf(book, s.fill, s.tagging.skipWithTags);
   if (!anything(want)) return void (row.status = "skipped");
   const failed = (e) => {
     row.status = "failed";
     row.error = String(e?.message ?? e);
   };
+  const report = (stage) => ((row.stage = stage), row.render());
+  const stop = (e) => {
+    runError = `Kolly AI stopped. ${e.message}`;
+    failed(e);
+    halt();
+  };
+  // First: the index is kept by itself, whatever happens to the rest, and tagging can use the text it read.
+  if (want.index) {
+    try {
+      const made = await makeIndex(book, s.words, report, () => run !== mine);
+      if (made) publishSearch(); // also when the run was stopped just now: they're kept
+      if (run !== mine || !made) return;
+      inIndex.add(book.key);
+      row.made = `Indexed: ${plural(made.entries, "entry", "entries")}, ${plural(made.requests, "AI request")}, ${since(row.started)}.`;
+    } catch (e) {
+      if (run !== mine) return;
+      return e instanceof RunError ? stop(e) : failed(e);
+    }
+    if (!anyDetail(want)) return void (row.status = "done");
+  }
   const hybrid = s.method === "hybrid";
   // Hybrid: a step that fails for this PDF (too little text, a file too large or refused, an answer that can't be
   // read) hands over to the next; the last one's failure is the PDF's.
   let failure;
   for (const step of hybrid ? HYBRID_STEPS : [s.method]) {
     try {
-      const content = await prepare(step, book, (stage) => ((row.stage = stage), row.render()), () => run !== mine, hybrid);
+      const content = await prepare(step, book, report, () => run !== mine, hybrid);
       if (run !== mine) return;
       const result = async (textPages) => {
         row.stage = { step: "asking", textPages };
@@ -503,11 +551,7 @@ async function doOne(row, s, mine) {
       return;
     } catch (e) {
       if (run !== mine) return;
-      if (e instanceof RunError) {
-        runError = `Kolly AI stopped. ${e.message}`;
-        failed(e);
-        return halt();
-      }
+      if (e instanceof RunError) return stop(e);
       failure = e;
     }
   }
