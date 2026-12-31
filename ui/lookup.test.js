@@ -4,7 +4,7 @@ vi.mock("./koldron.js", () => ({ call: vi.fn() }));
 vi.mock("./pdf.js", () => ({ openPdf: vi.fn() }));
 const { call } = await import("./koldron.js");
 const { openPdf } = await import("./pdf.js");
-const { find, library, read } = await import("./lookup.js");
+const { details, find, library, read } = await import("./lookup.js");
 const { fileId } = await import("./pagecache.js");
 
 const book = (name, over = {}) => ({ name, added: 1, tags: [], short: "", description: "", starred: false, trashed: false, size: 10, modified: 5, ...over });
@@ -40,6 +40,15 @@ it("finds PDFs by their details, and by their pages once those are kept; never t
   expect(found[0].pages).toEqual([{ page: 2, excerpt: "A ghost ship drifts by the mill", state: '{"pdf":"f/sea.pdf","page":2}' }]);
   expect(found[0].state).toBe('{"pdf":"f/sea.pdf"}');
   expect(await find("of a")).toEqual([]);
+});
+
+it("gives the details of some PDFs, and searches only in those asked for", async () => {
+  const [mill] = await details(["f/mill.pdf", "f/old.pdf", "f/gone.pdf"]);
+  expect(mill).toEqual({ id: await idOf("The Haunted Mill"), name: "The Haunted Mill", tags: ["undead"], summary: "", state: '{"pdf":"f/mill.pdf"}' });
+  expect(await details([])).toEqual([]);
+  expect((await find("mill tales")).length).toBe(2);
+  expect((await find("mill tales", [mill.id])).map((b) => b.name)).toEqual(["The Haunted Mill"]);
+  expect(await find("mill tales", [])).toEqual([]);
 });
 
 it("reads the pages that fit, keeps the text, and leaves what the AI read and the library's data alone", async () => {

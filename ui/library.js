@@ -534,6 +534,21 @@ export function swipePanel(to) {
 
 // --- Kolly AI -------------------------------------------------------------------------------
 
+/** Tells the background page which PDFs are open in the reader, else selected, for Kolly's chat: at every change, and
+ *  again while there are any, so it knows this page is still here. */
+const ACTIVE_MS = 2000;
+let told = "[]";
+function tellActive() {
+  const keys = readerKey() ? [readerKey()] : selectedBooks().map((b) => b.key);
+  const now = JSON.stringify(keys);
+  if (!keys.length && now === told) return;
+  told = now;
+  call("addons.request", "local-pdfs", { type: "setActive", keys }).catch(() => {}); // a nicety: Kolly then doesn't know them
+}
+setInterval(tellActive, ACTIVE_MS);
+// The focus goes to the search bar before a question can be asked: what's selected by then is told at once.
+addEventListener("blur", tellActive);
+
 /** Kolly is installed and set up (asked when the tab loads, and again when Settings closes); otherwise nothing about AI
  *  shows. */
 let aiReady = false;

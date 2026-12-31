@@ -72,16 +72,25 @@ async function md5Of(book) {
   return md5;
 }
 
+/** What's said of a PDF in a list. */
+const listed = (book) => ({ id: fileId(book), name: book.name, tags: book.tags.slice(0, 20), summary: (book.short || book.description).slice(0, EXCERPT), state: stateOf(book) });
+
+/** The PDFs with these keys: `[{ id, name, tags, summary, state }]`. */
+export async function details(keys) {
+  return keys.length ? (await library()).filter((b) => keys.includes(b.key)).map(listed) : [];
+}
+
 /** `[{ id, name, tags, summary, state, textRead, pages: [{ page, excerpt, state }] }]`, best first. `textRead`: its
- *  pages were searched too; `state`: where the Library tab opens it. */
+ *  pages were searched too; `state`: where the Library tab opens it. `only`: the ids to search in, or null for all. */
 // shortcut: reads every kept text for each search; keep an index when that gets slow (hundreds of PDFs read).
-export async function find(text) {
+export async function find(text, only = null) {
   const words = wordsOf(text);
   if (!words.length) return [];
   const [books, files, hashes] = await Promise.all([library(), call("storage.listFiles"), savedHashes()]);
   const kept = new Set(files.map((f) => f.name).filter(textFileOf));
   const found = [];
   for (const book of books) {
+    if (only && !only.includes(fileId(book))) continue;
     let score = 4 * count(words, book.name) + 3 * count(words, book.tags.join(" ")) + count(words, `${book.short} ${book.description}`);
     const md5 = knownMd5(book, hashes);
     const file = md5 && textFile(md5, book.size);
@@ -93,7 +102,7 @@ export async function find(text) {
       if (best.length) score += 3 * best[0].hits;
       pages = best.slice(0, PAGES).map(({ page }) => ({ page, excerpt: excerpt(words, pageText(read, page - 1)), state: stateOf(book, page) }));
     }
-    if (score) found.push({ score, id: fileId(book), name: book.name, tags: book.tags.slice(0, 20), summary: (book.short || book.description).slice(0, EXCERPT), state: stateOf(book), textRead, pages });
+    if (score) found.push({ score, ...listed(book), textRead, pages });
   }
   return found.sort((a, b) => b.score - a.score).slice(0, FOUND).map(({ score, ...rest }) => rest);
 }

@@ -2,7 +2,7 @@
   "api": 1,
   "id": "local-pdfs",
   "name": "Local PDF's",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "minApp": "1.2.9",
   "license": "MPL-2.0",
   "github": "https://github.com/DigitaleJungle/koldron-local-pdfs",
