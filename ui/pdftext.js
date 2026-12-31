@@ -11,7 +11,9 @@ export function textFileOf(name) {
   return m && { md5: m[1], size: Number(m[2]) };
 }
 
-/** What's kept under `name`: `{ total, layer, ai }`, both lists by page from 0, null or absent where not read yet. */
+/** What's kept under `name`: `{ total, layer, ai, sure? }`, lists by page from 0, null or absent where not read yet.
+ *  `sure`: true where the AI's text is certainly that page's. Text written out along with a PDF file never is (the AI can
+ *  put two pages under one line), nor is text kept before this was noted. */
 export async function loadText(name) {
   const bytes = await call("storage.getFile", name);
   try {
@@ -51,6 +53,9 @@ export function aiText({ ai, total }) {
 }
 
 const PAGE_LINE = /^[ \t*#]*-{2,}[ \t]*Page[ \t]+(\d+)[ \t]*-{2,}[ \t*]*$/im;
+
+/** Whether the AI's answer for `count` pages has a line for each, so its page numbers can be trusted. */
+export const onePagePerLine = (answer, count) => count === 1 || (answer.match(new RegExp(PAGE_LINE, "gim")) ?? []).length === count;
 
 /** The AI's answer for pages `from` to `to` as one text per page, by its "--- Page N ---" lines. Lines numbered
  *  otherwise (the numbers printed on the pages) count in order when there's one per page. Without usable lines, all of

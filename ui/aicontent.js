@@ -4,9 +4,9 @@
 import { call } from "./koldron.js";
 import { PDF_TEXT_PAGES, pagesTextPrompt, textNote, tooLittleText } from "./ai.js";
 import { readRange } from "./data.js";
+import { md5Of } from "./md5.js";
 import { openPdf, renderJpeg } from "./pdf.js";
-import { aiText, loadText, promptText, saveText, splitPages, splitTextAnswer, textFile } from "./pdftext.js";
-import { md5Of } from "./store.js";
+import { aiText, loadText, onePagePerLine, promptText, saveText, splitPages, splitTextAnswer, textFile } from "./pdftext.js";
 
 /** Pages are sent this wide to be read as text: body text must be readable. */
 const PAGE_WIDTH = 1400;
@@ -92,7 +92,12 @@ async function readPages(book, report, stopped) {
         const answer = await ask(pagesTextPrompt(from, to), batch);
         [batch, size] = [[], 0];
         if (!answer.trim()) return; // nothing read: not kept, so another run tries these pages again (blank pages are kept)
-        splitPages(answer, from, to).forEach((text, i) => (kept.ai[from - 1 + i] = text));
+        const sure = onePagePerLine(answer, to - from + 1);
+        kept.sure ??= [];
+        splitPages(answer, from, to).forEach((text, i) => {
+          kept.ai[from - 1 + i] = text;
+          kept.sure[from - 1 + i] = sure;
+        });
         await saveText(name, kept);
       };
       for (let i = 1; i <= total && !stopped(); i++) {
@@ -107,7 +112,7 @@ async function readPages(book, report, stopped) {
           await send(i - 1);
           if (enough()) return;
         }
-        batch.push({ image, detail: "high" });
+        batch.push({ image, detail: "high", label: `Page ${i}` });
         size += image.length;
       }
       if (!stopped()) await send(total);

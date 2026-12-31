@@ -81,7 +81,7 @@ export function pagesTextPrompt(from, to) {
   return [
     `The attached images are pages ${from} to ${to} of a PDF, in order.`,
     "Write out all the text on them in reading order, as plain text. Start each page, also one without text, with a line \"--- Page N ---\".",
-    `N is the page's place in the PDF (${from} for the first image), not a number printed on the page.`,
+    `N is the page's place in the PDF (${from} for the first image), as given before each image, not a number printed on the page.`,
     "Reply with only that text: no comments, no summary.",
   ].join("\n");
 }

@@ -1,7 +1,8 @@
 // What the Library tab and the Settings panel share: the saved data (storage.*), the folders (folders.*), the scanned
 // PDFs, and the actions on them. Each page has its own copy; the tab loads again when Settings closes.
 import { call } from "./koldron.js";
-import { EMPTY, applyImport, forgetFolder, fromSaved, merge, migrate, parseBackup, planImport, searchEntries, toBackup } from "./data.js";
+import { EMPTY, applyImport, forgetFolder, fromSaved, merge, migrate, parseBackup, planImport, toBackup } from "./data.js";
+import { knownMd5, md5Of, savedHashes } from "./md5.js";
 import { bookmark, record } from "./reading.js";
 import { applyTags, cleanTags } from "./tags.js";
 import { fileId, staleCovers } from "./pagecache.js";
@@ -49,17 +50,10 @@ export function save() {
 }
 let saveFailed = null;
 
-/** Hands the app's global search the PDFs as they are now (after every save, and when the tab loads). */
-// Only when the list changed: every list sent makes the app rebuild its whole search index before the next search, and
-// most saves (view, sort, favourites) don't change what search finds.
-let lastPublished = null;
+/** Has the background page hand the app's global search the PDFs as they are saved now (after every save, and when the
+ *  tab loads). Only that page sends the list: each one sent replaces the whole of it. */
 export function publishSearch() {
-  if (store.foldersFailed) return Promise.resolve(); // the PDFs aren't gone, only not known here
-  const entries = searchEntries(store.books, fileId);
-  const text = JSON.stringify(entries);
-  if (text === lastPublished) return Promise.resolve();
-  lastPublished = text;
-  return call("search.setEntries", entries).catch(() => (lastPublished = null)); // sent again with the next save
+  call("addons.request", "local-pdfs", { type: "publish" }).catch((e) => console.error("Couldn't update search:", e)); // tried again with the next save
 }
 
 /** Waits until what save() was asked to keep is kept; throws when it couldn't be. */
@@ -208,26 +202,12 @@ export async function scan() {
   }
 }
 
-/** The PDF's MD5 as last computed; null when it changed since, or never was. */
-function knownMd5(book) {
-  const hash = store.data.books[book.key]?.hash;
-  return hash?.size === book.size && hash.modified === book.modified ? hash.md5 : null;
-}
-
-/** The PDF's MD5, remembered while its size and modified time don't change. */
-export async function md5Of(book) {
-  const known = knownMd5(book);
-  if (known) return known;
-  const md5 = await call("folders.hash", book.folder, book.path);
-  update(book.key, { hash: { md5, size: book.size, modified: book.modified } });
-  return md5;
-}
-
 /** Whether a kept text's PDF is still here, maybe moved: a PDF of its size is hashed to know. One that can't be read
  *  now may be it. */
 async function stillHere({ md5, size }) {
+  const hashes = await savedHashes();
   for (const book of store.books.filter((b) => b.size === size)) {
-    const known = knownMd5(book);
+    const known = knownMd5(book, hashes);
     if (known === md5 || (!known && book.offline)) return true;
     if (!known && (await md5Of(book).catch(() => md5)) === md5) return true;
   }

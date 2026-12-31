@@ -6,7 +6,7 @@ const { call } = await import("./koldron.js");
 const { deleteStored, openPdf } = await import("./pdf.js");
 const { splitPages, splitTextAnswer, textFile, textFileOf } = await import("./pdftext.js");
 const { RunError, prepare } = await import("./aicontent.js");
-const { flush, load, scan, setView, store } = await import("./store.js");
+const { flush, load, scan, store } = await import("./store.js");
 
 vi.stubGlobal("FileReader", class {
   readAsDataURL() {
@@ -37,7 +37,8 @@ beforeEach(() => {
     if (name === "storage.putFile") app.stored.set(a, b);
     if (name === "storage.deleteFile") app.stored.delete(a);
     if (name === "storage.listFiles") return [...app.stored.keys()].map((n) => ({ name: n }));
-    if (name === "addons.request") {
+    if (name === "addons.request" && b.type === "ask") {
+      app.parts = b.parts;
       const [, from, to] = /pages (\d+) to (\d+)/.exec(b.prompt).map(Number);
       app.asked.push([from, to]);
       return app.answer(from, to);
@@ -104,6 +105,25 @@ describe("keeping a PDF's text", () => {
     openPdf.mockClear();
     expect((await step("text", true)).note).toBe(note);
     expect(openPdf).not.toHaveBeenCalled();
+  });
+
+  it("labels each page's image, and notes which pages' numbers are certain", async () => {
+    pdf(Array(12).fill(""));
+    app.answer = (from, to) => (from === 1 ? { text: pagesText(1, 9).text } : pagesText(from, to)); // page 10 has no line
+    await step("pages", true);
+    expect(app.parts.map((p) => p.label)).toEqual(["Page 11", "Page 12"]);
+    const kept = JSON.parse(new TextDecoder().decode(app.stored.get(texts()[0])));
+    expect(kept.sure).toEqual([...Array(10).fill(false), true, true]);
+  });
+
+  it("computes an MD5 without saving the library's data", async () => {
+    await flush();
+    call.mockClear();
+    pdf(["word ".repeat(50)]);
+    await step("text");
+    await flush();
+    expect(app.hashed).toEqual(["a.pdf"]);
+    expect(call.mock.calls.some(([name]) => name === "storage.set")).toBe(false);
   });
 
   it("asks for the text along with a scanned PDF's file, once, and Text only then uses it", async () => {
@@ -191,11 +211,8 @@ describe("cleaning up on a scan", () => {
     call.mockClear();
     deleteStored.mockClear();
     await scan();
-    setView("cards", true);
-    await flush();
     expect(texts()).toEqual([kept]);
     expect(deleteStored).not.toHaveBeenCalled(); // the covers
-    expect(call.mock.calls.some(([name]) => name === "search.setEntries")).toBe(false);
     app.listFails = false;
     await load();
     await scan();

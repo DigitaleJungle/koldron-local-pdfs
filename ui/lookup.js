@@ -2,6 +2,7 @@
 // pages once their text is kept (pdftext.js); reading one keeps the text of all its pages, without any AI.
 import { fromSaved, migrate } from "./data.js";
 import { call } from "./koldron.js";
+import { knownMd5, md5Of, savedHashes } from "./md5.js";
 import { fileId } from "./pagecache.js";
 import { loadText, saveText, textFile, textFileOf } from "./pdftext.js";
 
@@ -48,28 +49,6 @@ function excerpt(words, text) {
 export async function library() {
   const [saved, folders] = await Promise.all([call("storage.get"), call("folders.list")]);
   return fromSaved(migrate(saved), folders).filter((b) => !b.trashed);
-}
-
-/** MD5s computed here, by `fileId` (which changes with the file), as the library's own data isn't saved from here. */
-const HASHES = "lookup-md5.json";
-async function savedHashes() {
-  try {
-    return JSON.parse(new TextDecoder().decode(await call("storage.getFile", HASHES))) ?? {};
-  } catch {
-    return {}; // none yet, or damaged: computed again
-  }
-}
-
-/** The PDF's MD5 as last computed, by the library or here; undefined when it never was. */
-const knownMd5 = (book, hashes) => (book.hash?.size === book.size && book.hash.modified === book.modified ? book.hash.md5 : hashes[fileId(book)]);
-
-async function md5Of(book) {
-  const hashes = await savedHashes();
-  const known = knownMd5(book, hashes);
-  if (known) return known;
-  const md5 = await call("folders.hash", book.folder, book.path);
-  await call("storage.putFile", HASHES, new TextEncoder().encode(JSON.stringify({ ...hashes, [fileId(book)]: md5 })).buffer);
-  return md5;
 }
 
 /** What's said of a PDF in a list. */
