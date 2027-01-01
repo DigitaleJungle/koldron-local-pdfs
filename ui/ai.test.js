@@ -45,9 +45,16 @@ describe("Kolly AI's prompt", () => {
   it("asks for a batch of pages as text, cuts long text and refuses a scan", () => {
     expect(pagesTextPrompt(11, 20)).toContain("pages 11 to 20 of a PDF");
     // Hybrid: too little text per page counts as a scan, even with some text (a typed cover on a scanned book).
-    expect(tooLittleText("x".repeat(250), 3)).toBe(true);
-    expect(tooLittleText("x".repeat(300), 3)).toBe(false);
-    expect(tooLittleText(" \n ", 0)).toBe(true);
+    expect(tooLittleText(["x".repeat(250), "", null])).toBe(true);
+    expect(tooLittleText(["x".repeat(300), "", ""])).toBe(false);
+    expect(tooLittleText([" \n "])).toBe(true);
+    expect(tooLittleText([])).toBe(true);
+    // A flip book printed from the browser: pictures of pages, each with the same header.
+    const header = (n) => `21/05/2026, 20:50 ANGELARIUM ORACLE OF EMANATIONS Pages 1-50 - Flip PDF Download | FlipHTML5 https://fliphtml5.com/rxcwj/ipim/basic ${n}/146`;
+    const book = Array.from({ length: 39 }, (_, i) => header(i + 1));
+    expect(tooLittleText(book)).toBe(true);
+    const words = (i) => Array.from({ length: 50 }, (_, n) => `w${String.fromCharCode(97 + i)}${String.fromCharCode(97 + (n % 26))}`).join(" ");
+    expect(tooLittleText(book.slice(0, 26).map((h, i) => `${h} ${words(i)}`))).toBe(false);
     expect(() => textNote("   \n  ")).toThrow("scanned");
     const note = textNote("word ".repeat(30_000));
     expect(note).toContain("(first part only)");

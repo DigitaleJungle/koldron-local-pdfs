@@ -4,7 +4,8 @@
 import { call } from "./koldron.js";
 import { HYBRID_STEPS, METHODS, METHOD_NAMES, allowedFill, anyDetail, anything, applied, prompt, suggestion, taggingOf, wanted } from "./ai.js";
 import { RunError, ask, prepare } from "./aicontent.js";
-import { indexed, makeIndex } from "./makeindex.js";
+import { makeIndex } from "./makeindex.js";
+import { indexed } from "./pdfindex.js";
 import { tagInput } from "./taginput.js";
 import { ICONS, el, icon, plural, publishSearch, setView, store, tagMany, update, view } from "./store.js";
 
@@ -40,13 +41,17 @@ let timer = null;
 /** AI search is on in Kolly: only then can PDFs be indexed. `inIndex`: the keys of those that are. */
 let searchOn = false;
 let inIndex = new Set();
+/** Index again those that are (Advanced; off each time the window opens: it costs AI requests). `redone`: the keys of
+ *  those done, so Retry failed doesn't do them once more. */
+let again = false;
+let redone = new Set();
 
 const fill = () => ({ ...remembered.fill, index: searchOn && !!remembered.fill.index });
 const onlyVocabulary = () => !!chosenPrompt()?.vocabularyOnly;
 const runFill = () => allowedFill(fill(), vocabulary, onlyVocabulary());
 const allScopes = () => (retry.length ? [{ id: "failed", label: `Failed last time (${count.format(retry.length)})`, books: retry }, ...scopes] : scopes);
 const books = () => allScopes().find((s) => s.id === scopeId)?.books ?? [];
-const wantedOf = (book, ...rest) => wanted({ ...book, indexed: inIndex.has(book.key) }, ...rest);
+const wantedOf = (book, ...rest) => wanted({ ...book, indexed: inIndex.has(book.key) && (!again || redone.has(book.key)) }, ...rest);
 const toDo = () => books().filter((b) => anything(wantedOf(b, runFill(), tagging.skipWithTags)));
 const anyFill = () => Object.values(fill()).some(Boolean);
 const remember = () => setView("ai", remembered);
@@ -64,7 +69,7 @@ function promptChoice() {
 const chosenPrompt = () => tagging.prompts[Number(promptChoice())] ?? null;
 
 /** Opens Kolly AI for these PDFs: `scopes` `[{ id, label, books }]`, `scope` the one picked; `tags` the tags in use;
- *  `changed()` after results are applied. */
+ *  `changed()` after results are applied or a PDF is indexed. */
 export function openAiDialog({ scopes: list, scope, tags, changed }) {
   scopes = list;
   retry = [];
@@ -79,7 +84,8 @@ export function openAiDialog({ scopes: list, scope, tags, changed }) {
   phase = "options";
   rows = [];
   runError = error = null;
-  searchOn = false;
+  searchOn = again = false;
+  redone = new Set();
   buildOptions();
   dialog.showModal();
   void checkIndex();
@@ -211,12 +217,18 @@ function buildOptions() {
   const vocabularyLabel = el("label", { htmlFor: "ai-vocabulary" });
   const vocabularyBox = el("div", { className: "field" }, el("div", { className: "label-row" }, vocabularyLabel, reset), vocabularyField.element);
   const replaces = el("p", { className: "muted", textContent: "Names and descriptions replace the current ones." });
+  const againBox = el("input", { type: "checkbox", checked: again });
+  againBox.onchange = () => {
+    again = againBox.checked;
+    renderOptionsState();
+  };
+  const againRow = el("label", { className: "check" }, againBox, " Reindex PDFs that are already indexed");
   const summary = el("summary");
   const advanced = el(
     "details",
     { className: "advanced" },
     summary,
-    el("div", { className: "advanced-body" }, el("div", { className: "field" }, el("label", { htmlFor: "ai-extra", textContent: "Instructions" }), extra), vocabularyBox, replaces),
+    el("div", { className: "advanced-body" }, el("div", { className: "field" }, el("label", { htmlFor: "ai-extra", textContent: "Instructions" }), extra), vocabularyBox, replaces, againRow),
   );
   const toDoLine = el("p", { className: "muted" });
   toDoLine.setAttribute("role", "status");
@@ -227,7 +239,7 @@ function buildOptions() {
   const errorLine = el("p", { className: "error", hidden: true });
   errorLine.setAttribute("role", "alert");
 
-  o = { scope, indexToggle, promptSelect, promptName, savePrompt, saveOpen, summary, vocabularyBox, vocabularyLabel, replaces, toDoLine, startButton, errorLine };
+  o = { scope, indexToggle, againRow, promptSelect, promptName, savePrompt, saveOpen, summary, vocabularyBox, vocabularyLabel, replaces, toDoLine, startButton, errorLine };
   dialog.replaceChildren(
     el(
       "div",
@@ -264,7 +276,8 @@ function renderOptionsState() {
   o.savePrompt.disabled = !o.promptName.value.trim() || !remembered.extra.trim();
   o.indexToggle.hidden = !searchOn;
   const f = fill();
-  const notes = [choice === "own" ? "Instructions" : "", f.tags && vocabulary.length ? `Tags (${count.format(vocabulary.length)})` : ""].filter(Boolean);
+  o.againRow.hidden = !f.index;
+  const notes = [choice === "own" ? "Instructions" : "", f.tags && vocabulary.length ? `Tags (${count.format(vocabulary.length)})` : "", f.index && again ? "Reindex" : ""].filter(Boolean);
   o.summary.textContent = `Advanced${notes.length ? ` · ${notes.join(" · ")}` : ""}`;
   o.vocabularyBox.hidden = !f.tags;
   o.vocabularyLabel.textContent = onlyVocabulary() ? "Allowed tags" : "Preferred tags";
@@ -513,10 +526,11 @@ async function doOne(row, s, mine) {
   // First: the index is kept by itself, whatever happens to the rest, and tagging can use the text it read.
   if (want.index) {
     try {
-      const made = await makeIndex(book, s.words, report, () => run !== mine);
-      if (made) publishSearch(); // also when the run was stopped just now: they're kept
+      const made = await makeIndex(book, s.words, report, () => run !== mine, again);
+      if (made) publishSearch(), onChange(); // also when the run was stopped just now: they're kept
       if (run !== mine || !made) return;
       inIndex.add(book.key);
+      redone.add(book.key);
       row.made = `Indexed: ${plural(made.entries, "entry", "entries")}, ${plural(made.requests, "AI request")}, ${since(row.started)}.`;
     } catch (e) {
       if (run !== mine) return;

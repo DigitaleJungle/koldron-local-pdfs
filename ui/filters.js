@@ -15,14 +15,16 @@ export function sortName(name) {
 /** Alphabetical by `sortName`, falling back to the raw names. */
 export const compareNames = (a, b) => collator.compare(sortName(a), sortName(b)) || collator.compare(a, b);
 
-/** No filter set. `tags`: picked tags, lower case (a PDF needs all); `short`/`long`: "yes", "no" or null. */
-export const NO_FILTERS = { folder: null, tags: [], untaggedOnly: false, short: null, long: null, text: "" };
+/** No filter set. `tags`: picked tags, lower case (a PDF needs all); `short`/`long`/`indexed`: "yes", "no" or null; `inIndex`: the
+ *  keys of the PDFs indexed for Kolly. */
+export const NO_FILTERS = { folder: null, tags: [], untaggedOnly: false, short: null, long: null, indexed: null, inIndex: new Set(), text: "" };
 
 export function passes(b, f) {
   if (f.folder && b.folder !== f.folder) return false;
   if (f.untaggedOnly ? b.tags.length > 0 : !f.tags.every((tag) => b.tags.some((t) => t.toLowerCase() === tag))) return false;
   if (f.short && !!b.short.trim() !== (f.short === "yes")) return false;
   if (f.long && !!b.description.trim() !== (f.long === "yes")) return false;
+  if (f.indexed && f.inIndex.has(b.key) !== (f.indexed === "yes")) return false;
   const text = [b.name, ...b.tags, b.short, b.description].join(" ").toLowerCase();
   return f.text.toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
 }

@@ -13,6 +13,7 @@ import { ICONS, el, icon, load, modifier, modifierName, plural, publishSearch, s
 import { cover } from "./pdf.js";
 import { syncRunner, syncText } from "./drivethrurpg-ui.js";
 import { kollyStatus, openAiDialog } from "./aidialog.js";
+import { indexed } from "./pdfindex.js";
 
 const $ = (id) => document.getElementById(id);
 const count = new Intl.NumberFormat();
@@ -25,6 +26,7 @@ const ui = {
   untaggedOnly: false,
   short: null,
   long: null,
+  indexed: null,
   text: "",
   sort: { key: "name", descending: false },
   tagSearch: "",
@@ -44,6 +46,15 @@ store.onError = showError;
 
 // --- What's shown -------------------------------------------------------------------------------------------------
 
+/** AI search is on in Kolly: only then the filter Indexed for Kolly shows. `inIndex`: the keys of the PDFs that are. */
+let searchOn = false;
+let inIndex = new Set();
+async function loadIndexed() {
+  if (!searchOn) return;
+  inIndex = await indexed(store.books);
+  refresh();
+}
+
 /** The PDFs not in the trash: everything here works on these. */
 const inLibrary = () => store.books.filter((b) => !b.trashed);
 // A folder removed in Settings stops filtering.
@@ -53,7 +64,7 @@ const activeTags = () => {
   const known = new Set(counts().map((c) => c.tag.toLowerCase()));
   return [...ui.picked].filter((t) => known.has(t));
 };
-const filters = () => ({ ...NO_FILTERS, folder: folder(), tags: activeTags(), untaggedOnly: ui.untaggedOnly, short: ui.short, long: ui.long, text: ui.text });
+const filters = () => ({ ...NO_FILTERS, folder: folder(), tags: activeTags(), untaggedOnly: ui.untaggedOnly, short: ui.short, long: ui.long, indexed: searchOn ? ui.indexed : null, inIndex, text: ui.text });
 export const shown = () => {
   const f = filters();
   return sortPdfs(
@@ -66,7 +77,7 @@ const selectedBooks = () => inLibrary().filter((b) => ui.selected.has(b.key));
 const allTags = () => counts().map((c) => c.tag).sort(compareNames);
 
 /** The Library's filters, kept with Continue reading and put back from it. */
-export const snapshot = () => ({ folder: ui.folder, tags: [...ui.picked], untaggedOnly: ui.untaggedOnly, short: ui.short, long: ui.long, text: ui.text, sort: { ...ui.sort } });
+export const snapshot = () => ({ folder: ui.folder, tags: [...ui.picked], untaggedOnly: ui.untaggedOnly, short: ui.short, long: ui.long, indexed: ui.indexed, text: ui.text, sort: { ...ui.sort } });
 function restoreFilters(f) {
   if (!f) return;
   ui.folder = f.folder ?? null;
@@ -74,6 +85,7 @@ function restoreFilters(f) {
   ui.untaggedOnly = !!f.untaggedOnly;
   ui.short = f.short ?? null;
   ui.long = f.long ?? null;
+  ui.indexed = f.indexed ?? null;
   ui.text = f.text ?? "";
   $("filter").value = ui.text;
   ui.sort = f.sort && typeof f.sort === "object" ? { key: f.sort.key ?? "name", descending: !!f.sort.descending } : { key: "name", descending: false };
@@ -175,6 +187,7 @@ function renderSidebar(list = shown()) {
 
   for (const group of document.querySelectorAll(".yes-no")) {
     const name = group.dataset.filter;
+    if (name === "indexed") group.hidden = !searchOn;
     for (const b of group.querySelectorAll("button")) {
       const on = ui[name] === b.dataset.value;
       b.setAttribute("aria-pressed", String(on));
@@ -554,7 +567,7 @@ addEventListener("blur", tellActive);
 let aiReady = false;
 
 function openAi(scopes, scope) {
-  openAiDialog({ scopes, scope, tags: allTags(), changed: refresh });
+  openAiDialog({ scopes, scope, tags: allTags(), changed: () => (refresh(), loadIndexed().catch(() => {})) });
 }
 
 /** The toolbar's Kolly AI: the selection when there is one, else the PDFs shown; or the current folder. */
@@ -784,6 +797,7 @@ $("scan").onclick = async () => {
     showError(e);
   }
   refresh();
+  loadIndexed().catch(() => {}); // a moved PDF is known again
 };
 store.onProgress = () => renderToolbar();
 for (const title of document.querySelectorAll(".section-title")) {
@@ -858,7 +872,9 @@ async function init() {
   kollyStatus().then(
     (s) => {
       aiReady = s?.ready === true;
+      searchOn = s?.search === true;
       if (aiReady) refresh();
+      return loadIndexed();
     },
     () => {}, // no Kolly: no Kolly AI
   );

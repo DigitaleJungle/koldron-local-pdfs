@@ -71,8 +71,16 @@ export function textNote(text, partial = false) {
  *  page (spaces left out). */
 export const MIN_CHARS_PER_PAGE = 100;
 
-/** Whether text read from `pages` pages is too little for Hybrid to use. */
-export const tooLittleText = (text, pages) => text.replace(/\s/g, "").length < MIN_CHARS_PER_PAGE * Math.max(pages, 1);
+/** Whether the text of these pages is too little to go by: they're probably scanned. Words on more than half of the pages
+ *  don't count (numbers all as one word): a watermark, or the header and footer a browser prints, over pictures of pages. */
+export function tooLittleText(pages) {
+  const words = pages.map((text) => (text ?? "").replace(/\d+/g, "#").split(/\s+/).filter(Boolean));
+  const on = new Map();
+  for (const page of words) for (const word of new Set(page)) on.set(word, (on.get(word) ?? 0) + 1);
+  const repeated = (word) => pages.length > 3 && on.get(word) > pages.length / 2;
+  const own = words.flat().filter((word) => !repeated(word)).reduce((n, word) => n + word.length, 0);
+  return own < MIN_CHARS_PER_PAGE * Math.max(pages.length, 1);
+}
 
 /** With the PDF file, the AI writes out at most this many pages: the app stops a request after 5 minutes. */
 export const PDF_TEXT_PAGES = 20;

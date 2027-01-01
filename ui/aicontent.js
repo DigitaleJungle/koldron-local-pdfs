@@ -52,7 +52,7 @@ async function withPdf(book, use) {
 }
 
 /** The PDF's text, up to what a prompt takes, and how many pages that took: as the AI read it before (`byAi`), else its
- *  text layer. Pages read now are kept. */
+ *  text layer (`scan`: too little of it to go by). Pages read now are kept. */
 async function readText(book, stopped) {
   const name = textFile(await md5Of(book), book.size);
   const kept = await loadText(name);
@@ -71,7 +71,7 @@ async function readText(book, stopped) {
   }
   const layer = promptText(kept.layer, kept.total);
   if (!layer) throw new Error("Stopped.");
-  return layer;
+  return { ...layer, scan: tooLittleText(kept.layer.slice(0, layer.pages)) };
 }
 
 /** The pages rendered and sent to the AI in batches, each answered with its text, up to what a prompt takes; the texts
@@ -128,8 +128,7 @@ export async function readPages(book, report, stopped, all = false) {
  *  `keep` keeps the text and gives the answer without it. Nothing when there's text already, or it can't be told. */
 async function textToAsk(book, stopped) {
   try {
-    const { text, pages, byAi } = await readText(book, stopped);
-    if (byAi || !tooLittleText(text, pages)) return {};
+    if (!(await readText(book, stopped)).scan) return {};
     const name = textFile(await md5Of(book), book.size);
     const textPages = Math.min((await loadText(name)).total, PDF_TEXT_PAGES);
     return {
@@ -158,8 +157,8 @@ export async function prepare(step, book, report, stopped = () => false, hybrid 
   if (book.offline) throw new Error("Its folder can't be read.");
   if (step === "text") {
     report({ step: "text" });
-    const { text, pages, byAi, partial } = await readText(book, stopped);
-    if (hybrid && !byAi && tooLittleText(text, pages)) throw new Error("This PDF has too little text: it's probably scanned.");
+    const { text, scan, partial } = await readText(book, stopped);
+    if (hybrid && scan) throw new Error("This PDF has too little text: it's probably scanned.");
     return { note: textNote(text, partial), parts: [] };
   }
   if (step === "pdf") {

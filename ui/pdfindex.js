@@ -2,6 +2,7 @@
 // find. The AI makes them from the PDF's text (makeindex.js); they're kept like that text, by the file's MD5 and size.
 // Nothing here opens a PDF, so the background page can use it.
 import { call } from "./koldron.js";
+import { knownMd5, savedHashes } from "./md5.js";
 import { textFile } from "./pdftext.js";
 
 /** Entry kinds and their names. */
@@ -25,6 +26,13 @@ export async function loadIndex(name) {
   } catch {
     return null;
   }
+}
+
+/** The keys of the PDFs that have their index. */
+export async function indexed(books) {
+  const [files, hashes] = await Promise.all([call("storage.listFiles"), savedHashes()]);
+  const names = new Set(files.map((f) => f.name));
+  return new Set(books.filter((b) => knownMd5(b, hashes) && names.has(indexFile(knownMd5(b, hashes), b.size))).map((b) => b.key));
 }
 
 /** Where the Library tab opens a PDF, at a page when one is given (`ui.navigate`). */

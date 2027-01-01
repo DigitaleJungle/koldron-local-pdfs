@@ -29,6 +29,12 @@ describe("Local PDF's filters", () => {
     expect(names(all, { long: "yes" })).toEqual(["Town"]);
   });
 
+  it("filter on being indexed for Kolly", () => {
+    const inIndex = new Set([town.key]);
+    expect(names(all, { indexed: "yes", inIndex })).toEqual(["Town"]);
+    expect(names(all, { indexed: "no", inIndex })).toEqual(["Dragon Lair", "Notes"]);
+  });
+
   it("match every typed word in the name, tags or descriptions", () => {
     expect(names(all, { text: "red CAVE" })).toEqual(["Dragon Lair"]);
     expect(names(all, { text: "maps shops" })).toEqual(["Town"]);

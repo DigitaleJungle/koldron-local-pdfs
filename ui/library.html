@@ -27,7 +27,7 @@
               </div>
             </div>
             <div class="section" data-section="description">
-              <h3><button type="button" class="section-title" aria-controls="section-description">Filter by description</button></h3>
+              <h3><button type="button" class="section-title" aria-controls="section-description">Metadata presence</button></h3>
               <div id="section-description" class="section-body">
                 <div class="yes-no" role="group" aria-label="Short description" data-filter="short">
                   <span>Short description</span>
@@ -36,6 +36,11 @@
                 </div>
                 <div class="yes-no" role="group" aria-label="Description" data-filter="long">
                   <span>Description</span>
+                  <button type="button" class="chip" data-value="yes">Yes</button>
+                  <button type="button" class="chip" data-value="no">No</button>
+                </div>
+                <div class="yes-no" role="group" aria-label="Indexed for Kolly" data-filter="indexed" hidden>
+                  <span>Indexed for Kolly</span>
                   <button type="button" class="chip" data-value="yes">Yes</button>
                   <button type="button" class="chip" data-value="no">No</button>
                 </div>

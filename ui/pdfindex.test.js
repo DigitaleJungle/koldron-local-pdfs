@@ -4,8 +4,8 @@ vi.mock("./koldron.js", () => ({ call: vi.fn() }));
 vi.mock("./pdf.js", () => ({ openPdf: vi.fn(), renderJpeg: vi.fn(async () => new Blob(["x"])) }));
 const { call } = await import("./koldron.js");
 const { openPdf } = await import("./pdf.js");
-const { entryOf, indexFile, joinIndex, partFile, readIndex, withIndex } = await import("./pdfindex.js");
-const { indexed, makeIndex } = await import("./makeindex.js");
+const { entryOf, indexFile, indexed, joinIndex, partFile, readIndex, withIndex } = await import("./pdfindex.js");
+const { makeIndex } = await import("./makeindex.js");
 const { RunError } = await import("./aicontent.js");
 const { textFileOf } = await import("./pdftext.js");
 
@@ -76,6 +76,28 @@ describe("making entries", () => {
     expect(kept()).toMatchObject({ keywords: ["mill"], entries: [{ name: "P1", page: 1 }, { name: "P2" }, { name: "P3", page: 3 }] });
     expect(stored.has(partFile("aa", 10))).toBe(false);
     expect(await indexed([book])).toEqual(new Set(["f/a.pdf"]));
+    expect(await make()).toEqual({ entries: 3, requests: 0 }); // a copy: not asked again
+  });
+
+  it("indexes again when asked, and keeps the old index until the new one is complete", async () => {
+    pdf(["x".repeat(500)]);
+    answer = onFirstPage;
+    await make();
+    answer = () => ({ error: { scope: "item", message: "busy" } });
+    const again = () => makeIndex(book, [], () => {}, () => false, true);
+    await expect(again()).rejects.toThrow("busy");
+    expect(kept().entries).toMatchObject([{ name: "P1" }]);
+    answer = () => ({ text: JSON.stringify({ book: [], entries: [entry("Israfel", 1)] }) });
+    expect(await again()).toEqual({ entries: 1, requests: 1 });
+    expect(kept().entries).toMatchObject([{ name: "Israfel" }]);
+  });
+
+  it("doesn't count a PDF as indexed when nothing was found in it", async () => {
+    pdf(Array(2).fill("x".repeat(30_000)));
+    answer = () => ({ text: JSON.stringify({ book: ["mill"], entries: [] }) });
+    await expect(make()).rejects.toThrow("nothing in it");
+    expect(await indexed([book])).toEqual(new Set());
+    expect(stored.has(partFile("aa", 10))).toBe(false);
   });
 
   it("keeps what it paid for when stopped", async () => {

@@ -4,25 +4,18 @@ import { ask, readPages } from "./aicontent.js";
 import { indexFile, indexPrompt, joinIndex, loadIndex, partFile, readIndex } from "./pdfindex.js";
 import { call } from "./koldron.js";
 import { wholeText } from "./lookup.js";
-import { knownMd5, md5Of, savedHashes } from "./md5.js";
+import { md5Of } from "./md5.js";
 import { loadText, textFile } from "./pdftext.js";
 
 /** The text of one request, in characters: small enough that the AI doesn't skip things, and its answer isn't cut off. */
 const PART_CHARS = 40_000;
-
-/** The keys of the PDFs that have their index. */
-export async function indexed(books) {
-  const [files, hashes] = await Promise.all([call("storage.listFiles"), savedHashes()]);
-  const names = new Set(files.map((f) => f.name));
-  return new Set(books.filter((b) => knownMd5(b, hashes) && names.has(indexFile(knownMd5(b, hashes), b.size))).map((b) => b.key));
-}
 
 /** Each page's text, and whether its number is certain: `[{ text, sure }]`. A scan's pages are read by the AI. */
 async function pagesOf(book, report, stopped) {
   report({ step: "text" });
   let kept = await wholeText(book);
   // A scan can have a line of text on every page (a watermark): what the AI reads goes first then.
-  const scan = tooLittleText(kept.layer.join(""), kept.total);
+  const scan = tooLittleText(kept.layer);
   if (scan) {
     await readPages(book, report, stopped, true);
     kept = await loadText(textFile(await md5Of(book), book.size));
@@ -37,11 +30,14 @@ async function pagesOf(book, report, stopped) {
 const save = (name, kept) => call("storage.putFile", name, new TextEncoder().encode(JSON.stringify(kept)).buffer);
 
 /** Makes and keeps the PDF's index: `{ entries, requests }`, how many, and the AI requests that made them. Each part is
- *  kept as it comes in, so a run that stops goes on from there. Throws this PDF's failure, or a RunError; null when `stopped()`. */
-export async function makeIndex(book, vocabulary, report, stopped) {
+ *  kept as it comes in, so a run that stops goes on from there. Throws this PDF's failure, or a RunError; null when `stopped()`. `again`: also when it
+ *  has an index, which the new one replaces once it's complete. */
+export async function makeIndex(book, vocabulary, report, stopped, again = false) {
   if (book.offline) throw new Error("Its folder can't be read.");
   const md5 = await md5Of(book);
   const [name, part] = [indexFile(md5, book.size), partFile(md5, book.size)];
+  const before = again ? null : await loadIndex(name); // a copy of a PDF that has it, or one moved since
+  if (before?.entries.length) return { entries: before.entries.length, requests: 0 };
   const pages = await pagesOf(book, report, stopped);
   if (stopped()) return null;
   if (pages.every((p) => !p.text)) throw new Error("There's no text on the PDF's pages.");
@@ -65,6 +61,10 @@ export async function makeIndex(book, vocabulary, report, stopped) {
     if (end === pages.length) break;
     await save(part, made);
     if (stopped()) return null;
+  }
+  if (!made.entries.length) {
+    await call("storage.deleteFile", part); // another run reads its answers anew
+    throw new Error("The AI found nothing in it to index.");
   }
   await save(name, { keywords: made.keywords, entries: made.entries });
   await call("storage.deleteFile", part);

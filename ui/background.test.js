@@ -51,6 +51,7 @@ it("sends the index along, reads it once, and leaves it out, but keeps it, while
   state.files = [{ name: "index-aa-1.json", modified: 1 }, { name: "text-aa-1.json", modified: 1 }];
   await publish();
   expect(state.sent.at(-1)).toEqual(["search.setEntries", ["Mill", "Ada"]]);
+  expect(await state.handler({ type: "status" }, "kolly-ai")).toEqual({ pdfs: 1, indexed: 1 });
   await publish();
   await changed();
   expect(state.read).toHaveLength(1);
